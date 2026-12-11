@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Activity, ArrowDown, ArrowRight, BookOpenCheck, CheckCircle2, ClipboardCheck, GraduationCap, LayoutDashboard, Pause, Play } from 'lucide-react'
+import { Activity, ArrowDown, ArrowRight, BookOpenCheck, CheckCircle2, ClipboardCheck, LayoutDashboard, Pause, Play } from 'lucide-react'
 import SplitText from './components/SplitText'
 import './landing.css'
 
@@ -19,20 +19,20 @@ export default function LandingPage() {
   return (
     <main className="landing">
       <header className="landing-nav">
-        <a className="landing-logo" href="#"><span><GraduationCap size={22}/></span>Placify</a>
+        <a className="brand landing-logo" href="#"><span className="brand-mark">P</span><span className="brand-name">placify<span>placement preparation</span></span></a>
         <nav aria-label="Landing page">
           <a href="#workspace-preview">Workspace preview</a>
           <a href="#sign-in">Sign in</a>
         </nav>
-        <a className="landing-cta landing-cta-primary" href="#register">Get started <ArrowRight size={15}/></a>
+        <a className="button primary landing-cta" href="#register">Get started <ArrowRight size={15}/></a>
       </header>
 
       <section className="landing-hero">
-        <SplitText tag="h1" text="Prepare for your next placement." trigger="load" splitType="words" delay={75} duration={0.65} />
+        <SplitText tag="h1" text="Prepare for your next placement" textAlign="left" trigger="load" splitType="words" delay={75} duration={0.65} />
         <p>Take technical and communication assessments, see what shapes your placement estimate, and build a practice plan.</p>
         <div className="landing-actions">
-          <a className="landing-cta landing-cta-primary" href="#register">Create an account <ArrowRight size={17}/></a>
-          <a className="landing-cta landing-cta-secondary" href="#workspace-preview">Explore the workspace <ArrowDown size={17}/></a>
+          <a className="button primary landing-cta" href="#register">Create an account <ArrowRight size={17}/></a>
+          <a className="button quiet landing-cta" href="#workspace-preview">Explore the workspace <ArrowDown size={17}/></a>
         </div>
         <div className="landing-ticker" data-paused={tickerPaused}>
           <div className="landing-ticker-window">
@@ -67,10 +67,10 @@ export default function LandingPage() {
           <div className="landing-preview-heading"><h2>{view.heading}</h2><span>Sample data</span></div>
           <div className="landing-preview-content" key={selected}>
             <div className="landing-metrics">
-              {view.metrics.map(metric => <div className="landing-metric" key={metric.label}><span>{metric.label}</span><strong>{metric.value}</strong></div>)}
+              {view.metrics.map(metric => <div className="landing-metric metric-card" key={metric.label}><span>{metric.label}</span><strong>{metric.value}</strong></div>)}
             </div>
-            <div className="landing-next"><CheckCircle2 size={20}/><h3>Suggested next step</h3><p>{view.next}</p></div>
-            <div className="landing-sample-chart">
+            <div className="landing-next panel"><CheckCircle2 size={20}/><h3>Suggested next step</h3><p>{view.next}</p></div>
+            <div className="landing-sample-chart panel">
               <h3>{view.chartTitle}</h3>
               {view.bars.map(bar => <div className="landing-bar" key={bar.name}><span>{bar.name}</span><div className="landing-track"><span style={{ width: `${bar.value}%` }}/></div><strong>{bar.value}%</strong></div>)}
             </div>
