@@ -51,6 +51,47 @@
 }
 .landing-hero p { max-width: 49ch; margin: 18px auto 24px; color: #ccd7ef; font-size: clamp(15px, 2vw, 19px); line-height: 1.6; }
 .landing-actions { justify-content: center; flex-wrap: wrap; }
+.landing-ticker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 660px;
+  margin: 26px auto 0;
+  padding: 5px 8px;
+  border: 1px solid #334568;
+  border-radius: 10px;
+  background: #111c35;
+}
+.landing-ticker-window { min-width: 0; flex: 1; overflow: hidden; }
+.landing-ticker-track { display: flex; width: max-content; animation: landing-scroll 26s linear infinite; }
+.landing-ticker[data-paused="true"] .landing-ticker-track { animation-play-state: paused; }
+.landing-ticker-list {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-around;
+  gap: 22px;
+  min-width: 660px;
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
+  color: #d4e1fb;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.landing-ticker-list li::before { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 8px 2px 0; border-radius: 50%; background: #82a4ff; }
+.landing-ticker-control {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #526890;
+  border-radius: 6px;
+  background: #1a2b50;
+  color: #f5f8ff;
+}
+.landing-ticker-control:focus-visible { outline: 2px solid #9bb7ff; outline-offset: 2px; }
 .landing-preview {
   display: grid;
   grid-template-columns: minmax(170px, 22%) minmax(0, 1fr);
@@ -107,6 +148,7 @@
 .chart-controls select { width: auto; }
 @keyframes landing-reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes landing-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes landing-scroll { to { transform: translateX(-50%); } }
 @media (max-width: 680px) {
   .landing-nav nav a:first-child { display: none; }
   .landing-preview { grid-template-columns: minmax(0, 1fr); }
@@ -119,6 +161,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .landing-preview-content, .landing-track span { animation: none; }
+  .landing-ticker-track { width: 100%; animation: none; }
+  .landing-ticker-list { width: 100%; min-width: 0; flex-wrap: wrap; gap: 4px 14px; padding: 5px; white-space: normal; }
+  .landing-ticker-list[aria-hidden="true"], .landing-ticker-control { display: none; }
   .landing-cta { transition: none; }
   .landing-cta:hover { transform: none; }
 }

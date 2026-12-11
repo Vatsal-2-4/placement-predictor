@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Activity, ArrowDown, ArrowRight, BookOpenCheck, CheckCircle2, ClipboardCheck, GraduationCap, LayoutDashboard } from 'lucide-react'
+import { Activity, ArrowDown, ArrowRight, BookOpenCheck, CheckCircle2, ClipboardCheck, GraduationCap, LayoutDashboard, Pause, Play } from 'lucide-react'
 import SplitText from './components/SplitText'
 import './landing.css'
 
@@ -9,8 +9,11 @@ const views = [
   { title: 'Preparation plan', icon: BookOpenCheck, heading: 'Your preparation plan', metrics: [{ label: 'Practice tasks', value: '5' }, { label: 'Tasks completed', value: '3' }], chartTitle: 'Practice progress', bars: [{ name: 'Coding', value: 80 }, { name: 'Interview', value: 60 }, { name: 'Aptitude', value: 40 }], next: 'Set aside time to practise interview responses using specific examples.' },
 ]
 
+const tickerItems = ['Technical assessments', 'Communication practice', 'Placement estimates', 'Preparation plans']
+
 export default function LandingPage() {
   const [selected, setSelected] = useState(0)
+  const [tickerPaused, setTickerPaused] = useState(false)
   const view = views[selected]
 
   return (
@@ -30,6 +33,22 @@ export default function LandingPage() {
         <div className="landing-actions">
           <a className="landing-cta landing-cta-primary" href="#register">Create an account <ArrowRight size={17}/></a>
           <a className="landing-cta landing-cta-secondary" href="#workspace-preview">Explore the workspace <ArrowDown size={17}/></a>
+        </div>
+        <div className="landing-ticker" data-paused={tickerPaused}>
+          <div className="landing-ticker-window">
+            <div className="landing-ticker-track">
+              {[0, 1].map(copy => (
+                <ul key={copy} className="landing-ticker-list" aria-hidden={copy === 1 ? true : undefined}>
+                  {tickerItems.map(item => <li key={item}>{item}</li>)}
+                </ul>
+              ))}
+            </div>
+          </div>
+          <button type="button" className="landing-ticker-control"
+            aria-label={tickerPaused ? 'Play moving text' : 'Pause moving text'}
+            onClick={() => setTickerPaused(paused => !paused)}>
+            {tickerPaused ? <Play size={15} aria-hidden="true"/> : <Pause size={15} aria-hidden="true"/>}
+          </button>
         </div>
       </section>
 
