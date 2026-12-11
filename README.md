@@ -54,6 +54,18 @@ docker compose down
 
 The local Compose credentials and JWT secret are for a classroom demo only. Replace them and use a managed secret store before any hosted deployment.
 
+### Presentation account
+
+Start Docker Compose in local auth mode with `SUPABASE_URL` unset. Open [Placify sign-in](http://localhost:5173/#sign-in) and use:
+
+| Email | Password |
+| --- | --- |
+| `demo-student@example.com` | `PlacifyDemo2026!` |
+
+The first run adds two sample assessment scores and a practice plan, so you can open the placement estimate straight away. Later starts preserve your edits to the account. For a separate local FastAPI setup, run `python -m backend.app.seed_demo` after the migrations using the same database and local auth settings.
+
+For a hosted presentation with Supabase Auth, create and confirm a separate demo account through the hosted signup flow. The local seed runs only with local auth and a local database.
+
 ## Run services separately
 
 Requirements: Python 3.12+, Node.js 20+, and PostgreSQL 16+.
