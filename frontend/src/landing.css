@@ -1,0 +1,23 @@
+.landing { min-height: 100svh; display: grid; grid-template-rows: auto 1fr auto; background: #f5f6ef; }
+.landing-nav, .landing footer { display: flex; align-items: center; justify-content: space-between; padding: 22px clamp(24px, 7vw, 100px); }
+.landing .brand { text-decoration: none; color: inherit; padding: 0; }
+.landing .button { text-decoration: none; width: fit-content; }
+.landing-hero { display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: clamp(28px, 7vw, 100px); padding: 48px clamp(24px, 7vw, 100px); }
+.landing-hero h1 { font-size: clamp(42px, 6.2vw, 98px); line-height: 1.06; letter-spacing: -.06em; font-weight: 700; }
+.landing-hero p { max-width: 48ch; color: var(--muted); line-height: 1.65; margin: 20px 0; font-size: 16px; }
+.landing-preview { padding: clamp(20px, 3vw, 36px); border: 1px solid #c7d7d0; border-radius: 18px; background: #e9f1ea; }
+.landing-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.landing-choices button { padding: 8px 10px; color: #234f45; background: white; border: 1px solid #c7d7d0; border-radius: 7px; }
+.landing-choices button[aria-pressed="true"] { background: #256357; color: white; border-color: #256357; }
+.landing-step { min-height: 180px; padding-top: 25px; animation: landing-reveal .3s ease-out both; }
+.landing-step svg { color: #256357; margin-bottom: 10px; }
+.landing-step p { margin: 10px 0 0; }
+.landing footer { color: var(--muted); border-top: 1px solid #d8e2d8; font-size: 12px; }
+.landing-back { position: absolute; z-index: 2; top: 10px; right: 16px; color: #256357; font-size: 12px; }
+.assessment-inputs { margin: 12px 0; padding: 12px; background: #eef4f1; border-radius: 8px; }
+.assessment-inputs p { margin: 4px 0; }
+.chart-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 10px; }
+.chart-controls select { width: auto; }
+@keyframes landing-reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 760px) { .landing-hero { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .landing-step { animation: none; } }

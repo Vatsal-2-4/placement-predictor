@@ -36,7 +36,7 @@ export const api = {
   saveProfile: (token: string, profile: Profile) => request<{ profile: Profile }>('/profile', token, { method: 'PUT', body: JSON.stringify(profile) }),
   predict: (token: string, profile: Profile) => request<Prediction>('/predict', token, { method: 'POST', body: JSON.stringify(profile) }),
   assessment: (token: string, kind: AssessmentKind) => request<{ kind: AssessmentKind; questions: Question[] }>(`/assessments/${kind}`, token),
-  submitAssessment: (token: string, kind: AssessmentKind, answers: number[]) => request<AssessmentResult>(`/assessments/${kind}/submit`, token, { method: 'POST', body: JSON.stringify({ answers }) }),
+  submitAssessment: (token: string, kind: AssessmentKind, answers: number[], submission_id: string) => request<AssessmentResult>(`/assessments/${kind}/submit`, token, { method: 'POST', body: JSON.stringify({ answers, submission_id }) }),
   skillInsights: (department: string) => request<SkillInsights>(`/insights/skills${department ? `?department=${encodeURIComponent(department)}` : ''}`),
   companies: () => request<CompanyInsights>('/insights/companies'),
   support: (threshold: number) => request<SupportInsights>(`/insights/support?threshold=${threshold}`),
@@ -47,16 +47,16 @@ export const api = {
 
 export interface User { id: number; email: string; name: string }
 export interface AuthResponse { token: string; user: User }
-export interface Meta { departments: string[]; skills: string[]; notice: string }
+export interface Meta { departments: string[]; branches: string[]; genders: string[]; degrees: string[]; skills: string[]; notice: string }
 export interface Overview { records: number; placement_rate: number; average_package: number; highest_package: number; departments: { department: string; rate: number }[]; years: { year: number; rate: number }[]; synthetic: boolean }
-export interface Profile { department: string; cgpa: number; tenth: number; twelfth: number; backlogs: number; internships: number; projects: number; certifications: number; aptitude: number; communication: number; technical: number; skills: string[] }
-export interface Prediction { factors: { feature: string; contribution: number }[]; probability: number; salary_lpa: number; readiness: string; actions: string[]; notice: string }
+export interface Profile { department: string; gender: string; degree: string; cgpa: number; tenth: number; twelfth: number; backlogs: number; internships: number; projects: number; certifications: number; aptitude: number; communication: number; technical: number; soft_skills: number; skills: string[] }
+export interface Prediction { provenance: { placement_model: string; placement_dataset: string; placement_version: string; salary_model: string; salary_dataset: string; salary_version: string }; factors: { feature: string; contribution: number }[]; probability: number; salary_lpa: number; readiness: string; actions: string[]; notice: string }
 export type AssessmentKind = 'technical' | 'communication'
 export interface Question { id: number; topic: string; question: string; options: string[] }
-export interface AssessmentResult { id: number; kind: AssessmentKind; score: number; total: number; percent: number; topic_scores: Record<string, { score: number; total: number }>; review: { id: number; topic: string; question: string; selected: number; correct: number; is_correct: boolean }[] }
+export interface AssessmentResult { id: number; kind: AssessmentKind; score: number; total: number; percent: number; topic_scores: Record<string, { score: number; total: number }>; review: { id: number; topic: string; question: string; selected: number; correct: number; is_correct: boolean; explanation?: string }[] }
 export interface Attempt { id: number; kind: AssessmentKind; score: number; total: number; percent: number; topic_scores: Record<string, { score: number; total: number }>; created_at: string }
 export interface PlanAction { id: number; text: string; completed: boolean }
-export interface Progress { profile: Profile | null; attempts: Attempt[]; actions: PlanAction[] }
+export interface Progress { assessment_scores: Record<AssessmentKind, number | null>; profile: Profile | null; attempts: Attempt[]; actions: PlanAction[] }
 export interface SkillInsights { department: string; skills: { skill: string; coverage: number }[]; synthetic: boolean }
 export interface CompanyInsights { companies: { company: string; hires: number; average_package: number; highest_package: number }[]; synthetic: boolean }
 export interface SupportInsights { threshold: number; records: number; share: number; notice: string }

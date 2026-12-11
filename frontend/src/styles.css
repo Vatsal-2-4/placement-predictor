@@ -25,3 +25,13 @@
 .plan-action { min-height: 44px; }
 .plan-action input { border-radius: 4px; }
 @media (max-width: 560px) { .question-aside { order: initial; } }
+
+/* Workbook controls stay readable and visibly focused on narrow screens. */
+.field-label, .answer-option, .plan-action, .question-count { font-size: 14px; }
+.question-grid button:focus-visible, .answer-option:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.progress-panel { margin-block-start: 16px; }
+@media (max-width: 560px) {
+  .question-controls { flex-wrap: wrap; }
+  .question-controls .button { min-height: 44px; font-size: 12px; }
+  .question-grid button { min-height: 36px; }
+}

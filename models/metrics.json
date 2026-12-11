@@ -1,28 +1,35 @@
 {
-  "placement_model": "Logistic Regression",
-  "validation_roc_auc": {
-    "Logistic Regression": 0.7591445216285648,
-    "XGBoost": 0.743628833111755
-  },
-  "dataset_type": "synthetic demonstration data",
-  "records": 1600,
-  "placement_share": 0.660625,
-  "accuracy": 0.71875,
-  "balanced_accuracy": 0.7157702508804731,
-  "precision": 0.827027027027027,
-  "recall": 0.7251184834123223,
-  "f1": 0.7727272727272727,
-  "roc_auc": 0.8045132397060741,
+  "placement_model": "XGBoost",
+  "dataset_type": "Student Placement Dataset (supplied archive)",
+  "records": 45000,
+  "test_records": 5000,
+  "placement_share": 0.3624888888888889,
+  "accuracy": 0.8886,
+  "balanced_accuracy": 0.8889402450137243,
+  "precision": 0.8183663115169965,
+  "recall": 0.8901766004415012,
+  "f1": 0.8527623579169971,
+  "roc_auc": 0.9609582949027949,
   "confusion_matrix": [
     [
-      77,
-      32
+      2830,
+      358
     ],
     [
-      58,
-      153
+      199,
+      1613
     ]
   ],
+  "validation_roc_auc": {
+    "XGBoost (training holdout)": 0.9594955078056964,
+    "Logistic Regression (training holdout)": 0.9115680654895916
+  },
+  "dataset_sha256": {
+    "placement_train": "c949391a10127cfe446b773e5f80eb582b8d6d83bf78c568480577c75f62df1e",
+    "placement_test": "c98d40ddfde09c295765da58fd272a901719cde7586a545d79cbe29fe30e31d8",
+    "salary": "f54b79a0714d3766c8bf812a5737330a6981fc293a22c0a874a153d6fb1d2790"
+  },
+  "salary_dataset_type": "Synthetic demonstration cohort",
   "salary_mae_lpa": 0.5790445804196763,
   "salary_r2": 0.45509468851422197
 }

@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import logging
 import os
+from time import perf_counter
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from uuid import UUID
@@ -15,7 +18,7 @@ import joblib
 import jwt
 import pandas as pd
 import numpy as np
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request as ApiRequest
 from fastapi.middleware.cors import CORSMiddleware
 from pwdlib import PasswordHash
 from pydantic import BaseModel, EmailStr, Field
@@ -23,9 +26,11 @@ from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, create_en
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
+from backend.app.modeling import MODEL_INPUT_COLUMNS, prepare_model_features
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = ROOT / "data" / "placement_data.csv"
+PLACEMENT_MODEL_DATA_PATH = ROOT / "data" / "student_placement" / "train.csv"
 MODELS_PATH = ROOT / "models"
 QUESTIONS_PATH = Path(__file__).resolve().parent.parent / "quiz_data.json"
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+psycopg://placify:placify@localhost:5432/placify")
@@ -74,6 +79,14 @@ class AssessmentAttempt(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
+class AssessmentReceipt(Base):
+    __tablename__ = "assessment_receipts"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    submission_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
 class PlanAction(Base):
     __tablename__ = "plan_actions"
 
@@ -95,21 +108,25 @@ class RegisterRequest(Credentials):
 
 class ProfileInput(BaseModel):
     department: str
-    cgpa: float = Field(ge=5, le=10)
+    gender: str
+    degree: str
+    cgpa: float = Field(ge=4.5, le=9.8)
     tenth: float = Field(ge=45, le=100)
     twelfth: float = Field(ge=45, le=100)
-    backlogs: int = Field(ge=0, le=5)
-    internships: int = Field(ge=0, le=5)
-    projects: int = Field(ge=0, le=8)
+    backlogs: int = Field(ge=0, le=3)
+    internships: int = Field(ge=0, le=3)
+    projects: int = Field(ge=1, le=6)
     certifications: int = Field(ge=0, le=10)
-    aptitude: float = Field(ge=0, le=100)
+    aptitude: float = Field(ge=35, le=100)
     communication: float = Field(ge=0, le=100)
     technical: float = Field(ge=0, le=100)
+    soft_skills: int = Field(ge=1, le=10)
     skills: list[str] = Field(default_factory=list)
 
 
 class AssessmentSubmission(BaseModel):
     answers: list[int]
+    submission_id: UUID | None = None
 
 
 class PlanActionInput(BaseModel):
@@ -126,6 +143,11 @@ def get_data() -> pd.DataFrame:
 
 
 @lru_cache
+def get_model_data() -> pd.DataFrame:
+    return pd.read_csv(PLACEMENT_MODEL_DATA_PATH)
+
+
+@lru_cache
 def get_models() -> tuple[Any, Any]:
     return joblib.load(MODELS_PATH / "placement_model.joblib"), joblib.load(MODELS_PATH / "salary_model.joblib")
 
@@ -137,7 +159,9 @@ def placement_explainer():
     pipeline, _ = get_models()
     transform = pipeline.named_steps["preprocess"]
     estimator = pipeline.named_steps["model"]
-    background = np.asarray(transform.transform(get_data()[list(pipeline.feature_names_in_)].sample(64, random_state=42)))
+    training_rows = get_model_data()[MODEL_INPUT_COLUMNS].sample(64, random_state=42)
+    engineered_rows = pipeline.named_steps["features"].transform(training_rows)
+    background = np.asarray(transform.transform(engineered_rows))
     if get_metrics().get("placement_model") == "XGBoost":
         return shap.TreeExplainer(estimator, background)
     return shap.LinearExplainer(estimator, background)
@@ -145,12 +169,22 @@ def placement_explainer():
 
 def placement_factors(pipeline, row: pd.DataFrame) -> list[dict[str, Any]]:
     transform = pipeline.named_steps["preprocess"]
-    values = placement_explainer()(np.asarray(transform.transform(row))).values[0]
+    engineered_row = pipeline.named_steps["features"].transform(row)
+    values = placement_explainer()(np.asarray(transform.transform(engineered_row))).values[0]
     factors: dict[str, float] = {}
+    category_prefixes = {"Gender_": "Gender", "Degree_": "Degree", "Branch_": "Branch"}
+    feature_labels = {
+        "Academic_Strength": "Academic strength",
+        "Experience_Score": "Experience score",
+        "Skill_Power": "Skill power",
+        "Risk_Score": "Risk score",
+    }
     for name, value in zip(transform.get_feature_names_out(), values):
-        feature = name.split("__", 1)[-1]
-        if feature.startswith("department_"):
-            feature = "department"
+        feature = feature_labels.get(name, name)
+        for prefix, category in category_prefixes.items():
+            if name.startswith(prefix):
+                feature = f"{category}: {name[len(prefix):]}"
+                break
         factors[feature] = factors.get(feature, 0.0) + float(value)
     return [
         {"feature": key.replace("_", " "), "contribution": round(value, 3)}
@@ -161,6 +195,19 @@ def placement_factors(pipeline, row: pd.DataFrame) -> list[dict[str, Any]]:
 @lru_cache
 def get_metrics() -> dict[str, Any]:
     return json.loads((MODELS_PATH / "metrics.json").read_text(encoding="utf-8"))
+
+
+@lru_cache
+def model_provenance() -> dict[str, Any]:
+    metrics = get_metrics()
+    return {
+        "placement_model": metrics.get("placement_model", "Placement classifier"),
+        "placement_dataset": metrics.get("dataset_type", "Synthetic demonstration data"),
+        "placement_version": hashlib.sha256((MODELS_PATH / "placement_model.joblib").read_bytes()).hexdigest(),
+        "salary_model": "Ridge Regression",
+        "salary_dataset": metrics.get("salary_dataset_type", "Synthetic demonstration data"),
+        "salary_version": hashlib.sha256((MODELS_PATH / "salary_model.joblib").read_bytes()).hexdigest(),
+    }
 
 
 @lru_cache
@@ -230,16 +277,27 @@ DbDep = Annotated[Session, Depends(get_db)]
 async def lifespan(_: FastAPI):
     if SUPABASE_URL and not SUPABASE_KEY:
         raise RuntimeError("Set SUPABASE_PUBLISHABLE_KEY when configuring Supabase Auth.")
-    with engine.begin() as connection:
-        Base.metadata.create_all(bind=connection)
-        if SUPABASE_URL:
-            for table in Base.metadata.sorted_tables:
-                name = connection.dialect.identifier_preparer.format_table(table)
-                connection.execute(text(f"ALTER TABLE {name} ENABLE ROW LEVEL SECURITY"))
     yield
+    engine.dispose()
 
 
 app = FastAPI(title="Placify API", version="1.0.0", description="Placement preparation prototype API; demo data is synthetic.", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def log_request(request: ApiRequest, call_next):
+    started = perf_counter()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        return response
+    finally:
+        route = request.scope.get("route")
+        logging.getLogger("uvicorn.error").info(
+            "method=%s route=%s status=%s duration_ms=%.1f",
+            request.method, getattr(route, "path", "unmatched"), status, (perf_counter() - started) * 1000,
+        )
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(","),
@@ -285,7 +343,15 @@ def me(user: UserDep) -> dict[str, Any]:
 
 @app.get("/api/meta")
 def meta() -> dict[str, Any]:
-    return {"departments": sorted(get_data().department.unique().tolist()), "skills": ["Python", "Java", "SQL", "Machine Learning", "Web Development", "Cloud", "Data Analytics"], "notice": "Academic prototype · All cohort and company data is synthetic."}
+    model_data = get_model_data()
+    return {
+        "departments": sorted(get_data().department.unique().tolist()),
+        "branches": sorted(model_data.Branch.unique().tolist()),
+        "genders": sorted(model_data.Gender.unique().tolist()),
+        "degrees": sorted(model_data.Degree.unique().tolist()),
+        "skills": ["Python", "Java", "SQL", "Machine Learning", "Web Development", "Cloud", "Data Analytics"],
+        "notice": "The placement classifier uses the supplied student placement dataset; cohort insights remain synthetic examples.",
+    }
 
 
 @app.get("/api/overview")
@@ -297,18 +363,34 @@ def overview() -> dict[str, Any]:
     return {"records": len(df), "placement_rate": round(float(df.placed.mean() * 100), 1), "average_package": round(float(placed.salary_lpa.mean()), 2), "highest_package": round(float(df.salary_lpa.max()), 2), "departments": departments, "years": years, "synthetic": True}
 
 
+def assessment_scores(db: Session, user_id: int) -> dict[str, float | None]:
+    scores = {}
+    for kind in ("technical", "communication"):
+        attempt = db.scalar(
+            select(AssessmentAttempt)
+            .where(AssessmentAttempt.user_id == user_id, AssessmentAttempt.kind == kind)
+            .order_by(AssessmentAttempt.created_at.desc(), AssessmentAttempt.id.desc())
+            .limit(1)
+        )
+        scores[kind] = round(attempt.score / attempt.total * 100, 1) if attempt else None
+    return scores
+
+
 @app.get("/api/progress")
 def progress(user: UserDep, db: DbDep) -> dict[str, Any]:
     profile = db.get(StudentProfile, user.id)
     attempts = db.scalars(select(AssessmentAttempt).where(AssessmentAttempt.user_id == user.id).order_by(AssessmentAttempt.created_at.desc()).limit(10)).all()
     actions = db.scalars(select(PlanAction).where(PlanAction.user_id == user.id).order_by(PlanAction.created_at.desc())).all()
-    return {"profile": profile.profile if profile else None, "attempts": [{"id": a.id, "kind": a.kind, "score": a.score, "total": a.total, "percent": round(a.score / a.total * 100, 1), "topic_scores": a.topic_scores, "created_at": a.created_at.isoformat()} for a in attempts], "actions": [{"id": a.id, "text": a.text, "completed": a.completed} for a in actions]}
+    return {"assessment_scores": assessment_scores(db, user.id), "profile": profile.profile if profile else None, "attempts": [{"id": a.id, "kind": a.kind, "score": a.score, "total": a.total, "percent": round(a.score / a.total * 100, 1), "topic_scores": a.topic_scores, "created_at": a.created_at.isoformat()} for a in attempts], "actions": [{"id": a.id, "text": a.text, "completed": a.completed} for a in actions]}
 
 
 @app.put("/api/profile")
 def save_profile(payload: ProfileInput, user: UserDep, db: DbDep) -> dict[str, Any]:
-    if payload.department not in get_data().department.unique():
-        raise HTTPException(status_code=422, detail="Choose a department from the list.")
+    model_data = get_model_data()
+    if payload.department not in model_data.Branch.unique():
+        raise HTTPException(status_code=422, detail="Choose a branch from the list.")
+    if payload.gender not in model_data.Gender.unique() or payload.degree not in model_data.Degree.unique():
+        raise HTTPException(status_code=422, detail="Choose a gender and degree from the available options.")
     profile = db.get(StudentProfile, user.id)
     if not profile:
         profile = StudentProfile(user_id=user.id, profile=payload.model_dump())
@@ -327,15 +409,40 @@ def model_row(profile: ProfileInput) -> pd.DataFrame:
     return pd.DataFrame([row])[features]
 
 
+def placement_model_row(profile: ProfileInput) -> pd.DataFrame:
+    to_ten_point_scale = lambda value: max(1, min(10, int(round(value / 10))))
+    return pd.DataFrame([{
+        "Gender": profile.gender,
+        "Degree": profile.degree,
+        "Branch": profile.department,
+        "CGPA": profile.cgpa,
+        "Internships": profile.internships,
+        "Projects": profile.projects,
+        "Coding_Skills": to_ten_point_scale(profile.technical),
+        "Communication_Skills": to_ten_point_scale(profile.communication),
+        "Aptitude_Test_Score": profile.aptitude,
+        "Soft_Skills_Rating": profile.soft_skills,
+        "Backlogs": profile.backlogs,
+    }], columns=MODEL_INPUT_COLUMNS)
+
+
 @app.post("/api/predict")
 def predict(payload: ProfileInput, user: UserDep, db: DbDep) -> dict[str, Any]:
-    if payload.department not in get_data().department.unique():
-        raise HTTPException(status_code=422, detail="Choose a department from the list.")
+    scores = assessment_scores(db, user.id)
+    if any(score is None for score in scores.values()):
+        raise HTTPException(status_code=422, detail="Complete both assessments before generating an estimate.")
+    payload = payload.model_copy(update=scores)
+    model_data = get_model_data()
+    if payload.department not in model_data.Branch.unique():
+        raise HTTPException(status_code=422, detail="Choose a branch from the list.")
+    if payload.gender not in model_data.Gender.unique() or payload.degree not in model_data.Degree.unique():
+        raise HTTPException(status_code=422, detail="Choose a gender and degree from the available options.")
     placement_model, salary_model = get_models()
-    row = model_row(payload)
-    probability = float(placement_model.predict_proba(row)[0, 1])
-    salary = max(0.0, float(salary_model.predict(row)[0]))
-    factors = placement_factors(placement_model, row)
+    placement_row = placement_model_row(payload)
+    salary_row = model_row(payload)
+    probability = float(placement_model.predict_proba(placement_row)[0, 1])
+    salary = max(0.0, float(salary_model.predict(salary_row)[0]))
+    factors = placement_factors(placement_model, placement_row)
     actions = []
     if payload.cgpa < 7.5: actions.append("Strengthen core subjects with a regular study plan.")
     if payload.internships == 0: actions.append("Look for an internship, virtual experience, or industry project.")
@@ -344,7 +451,7 @@ def predict(payload: ProfileInput, user: UserDep, db: DbDep) -> dict[str, Any]:
     if payload.communication < 65: actions.append("Practise concise answers using specific examples.")
     if payload.technical < 65: actions.append("Review fundamentals and practise coding or subject questions.")
     if not actions: actions.append("Keep practising and tailor your projects to the roles you want.")
-    return {"factors": factors, "probability": round(probability * 100, 1), "salary_lpa": round(salary, 2), "readiness": "Strong" if probability >= .75 else "Developing" if probability >= .5 else "Needs focus", "actions": actions, "notice": "Synthetic demonstration estimate. This is not a validated BMSIT placement prediction or guarantee."}
+    return {"provenance": model_provenance(), "factors": factors, "probability": round(probability * 100, 1), "salary_lpa": round(salary, 2), "readiness": "Strong" if probability >= .75 else "Developing" if probability >= .5 else "Needs focus", "actions": actions, "notice": "The placement score is based on the supplied dataset and is not validated for real placement or eligibility decisions. The package estimate remains from a separate synthetic demonstration model."}
 
 
 def public_questions(kind: str) -> list[dict[str, Any]]:
@@ -371,11 +478,24 @@ def submit_assessment(kind: str, payload: AssessmentSubmission, user: UserDep, d
     for topic in dict.fromkeys(q[0] for q in questions):
         indices = [i for i, q in enumerate(questions) if q[0] == topic]
         topic_results[topic] = {"score": sum(payload.answers[i] == questions[i][3] for i in indices), "total": len(indices)}
+    review = [{"id": i, "topic": q[0], "question": q[1], "selected": payload.answers[i], "correct": q[3], "is_correct": payload.answers[i] == q[3], "explanation": q[4]} for i, q in enumerate(questions)]
+    result = {"kind": kind, "score": score, "total": len(questions), "percent": round(score / len(questions) * 100, 1), "topic_scores": topic_results, "review": review}
+    if payload.submission_id is not None:
+        key = str(payload.submission_id)
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"{user.id}:{key}"})
+        receipt = db.get(AssessmentReceipt, (user.id, key))
+        if receipt:
+            if receipt.result["kind"] != kind or [item["selected"] for item in receipt.result["review"]] != payload.answers:
+                raise HTTPException(409, "This submission ID was already used for different answers.")
+            return receipt.result
     attempt = AssessmentAttempt(user_id=user.id, kind=kind, score=score, total=len(questions), topic_scores=topic_results)
     db.add(attempt)
+    db.flush()
+    result["id"] = attempt.id
+    if payload.submission_id is not None:
+        db.add(AssessmentReceipt(user_id=user.id, submission_id=str(payload.submission_id), result=result))
     db.commit()
-    review = [{"id": i, "topic": q[0], "question": q[1], "selected": payload.answers[i], "correct": q[3], "is_correct": payload.answers[i] == q[3]} for i, q in enumerate(questions)]
-    return {"id": attempt.id, "kind": kind, "score": score, "total": len(questions), "percent": round(score / len(questions) * 100, 1), "topic_scores": topic_results, "review": review}
+    return result
 
 
 @app.post("/api/plan/actions", status_code=201)

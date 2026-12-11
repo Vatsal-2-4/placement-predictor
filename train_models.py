@@ -1,93 +1,151 @@
-"""Train and evaluate Placify AI demonstration models."""
-from pathlib import Path
+"""Train the placement classifier and sample salary estimator."""
+from __future__ import annotations
+
 import json
-import subprocess
-import sys
+import hashlib
+from pathlib import Path
+
 import joblib
 import pandas as pd
-from xgboost import XGBClassifier
-from sklearn.model_selection import cross_val_score, StratifiedKFold
-from sklearn.model_selection import train_test_split
 from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
-from sklearn.pipeline import Pipeline
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression, Ridge
-from sklearn.metrics import (accuracy_score, precision_score, recall_score,
-                             f1_score, confusion_matrix, mean_absolute_error,
-                             r2_score, roc_auc_score, balanced_accuracy_score)
+from sklearn.metrics import (
+    accuracy_score,
+    balanced_accuracy_score,
+    confusion_matrix,
+    f1_score,
+    mean_absolute_error,
+    precision_score,
+    r2_score,
+    recall_score,
+    roc_auc_score,
+)
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+from backend.app.modeling import MODEL_INPUT_COLUMNS, build_placement_pipeline
 
 ROOT = Path(__file__).resolve().parent
-DATA = ROOT / "data" / "placement_data.csv"
+PLACEMENT_DATA = ROOT / "data" / "student_placement"
+TRAIN_DATA = PLACEMENT_DATA / "train.csv"
+TEST_DATA = PLACEMENT_DATA / "test.csv"
+LEGACY_DATA = ROOT / "data" / "placement_data.csv"
 MODELS = ROOT / "models"
 MODELS.mkdir(exist_ok=True)
-if not DATA.exists():
-    subprocess.run([sys.executable, str(ROOT / "generate_dataset.py")], cwd=ROOT, check=True)
-df = pd.read_csv(DATA)
-FEATURES = ["department", "cgpa", "tenth_pct", "twelfth_pct", "backlogs",
-            "internships", "projects", "certifications", "aptitude_score",
-            "communication_score", "technical_score", "python", "java", "sql",
-            "ml", "web_development", "cloud", "data_analytics"]
-CAT = ["department"]
-NUM = [c for c in FEATURES if c not in CAT]
 
-def make_preprocessor():
-    return ColumnTransformer([
-        ("cat", OneHotEncoder(handle_unknown="ignore"), CAT),
-        ("num", Pipeline([("imputer", SimpleImputer(strategy="median")),
-                           ("scale", StandardScaler())]), NUM),
-    ])
+TARGET_MAP = {"Not Placed": 0, "Placed": 1}
+SALARY_FEATURES = [
+    "department", "cgpa", "tenth_pct", "twelfth_pct", "backlogs", "internships",
+    "projects", "certifications", "aptitude_score", "communication_score",
+    "technical_score", "python", "java", "sql", "ml", "web_development", "cloud",
+    "data_analytics",
+]
 
-X, y = df[FEATURES], df["placed"]
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=.20, random_state=42, stratify=y)
-classifier = Pipeline([("preprocess", make_preprocessor()),
-                       ("model", LogisticRegression(max_iter=3000, class_weight="balanced"))])
-boosted = Pipeline([("preprocess", make_preprocessor()),
-                    ("model", XGBClassifier(n_estimators=120, max_depth=3,
-                                            learning_rate=.06, random_state=42, n_jobs=2))])
-folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-candidates = {"Logistic Regression": classifier, "XGBoost": boosted}
-validation = {
-    name: float(cross_val_score(model, X_train, y_train, scoring="roc_auc", cv=folds).mean())
-    for name, model in candidates.items()
-}
-winner = max(validation, key=validation.__getitem__)
-classifier = candidates[winner]
-classifier.fit(X_train, y_train)
-if winner != "XGBoost":
-    boosted.fit(X_train, y_train)
-joblib.dump(boosted, MODELS / "xgboost_comparison.joblib")
-pred = classifier.predict(X_test)
-proba = classifier.predict_proba(X_test)[:, 1]
+
+def load_labeled_data(path: Path) -> tuple[pd.DataFrame, pd.Series]:
+    frame = pd.read_csv(path)
+    if "Placement_Status" not in frame:
+        raise ValueError(f"{path} must contain Placement_Status labels.")
+    if frame["Placement_Status"].isna().any():
+        raise ValueError(f"{path} contains missing placement labels.")
+    unknown_labels = set(frame["Placement_Status"].unique()) - TARGET_MAP.keys()
+    if unknown_labels:
+        raise ValueError(f"Unsupported Placement_Status values: {sorted(unknown_labels)}")
+    missing_columns = set(MODEL_INPUT_COLUMNS) - set(frame.columns)
+    if missing_columns:
+        raise ValueError(f"{path} is missing model columns: {sorted(missing_columns)}")
+    return frame[MODEL_INPUT_COLUMNS], frame["Placement_Status"].map(TARGET_MAP).astype(int)
+
+
+def make_salary_preprocessor() -> ColumnTransformer:
+    return ColumnTransformer(
+        [
+            ("cat", OneHotEncoder(handle_unknown="ignore"), ["department"]),
+            (
+                "num",
+                Pipeline([("imputer", SimpleImputer(strategy="median")), ("scale", StandardScaler())]),
+                [column for column in SALARY_FEATURES if column != "department"],
+            ),
+        ]
+    )
+
+
+train_x, train_y = load_labeled_data(TRAIN_DATA)
+test_x, test_y = load_labeled_data(TEST_DATA)
+train_source = pd.read_csv(TRAIN_DATA)
+test_source = pd.read_csv(TEST_DATA)
+if "Student_ID" in train_source and "Student_ID" in test_source:
+    if set(train_source.Student_ID).intersection(test_source.Student_ID):
+        raise ValueError("Student_ID values overlap between train.csv and test.csv.")
+
+x_fit, x_valid, y_fit, y_valid = train_test_split(
+    train_x, train_y, test_size=0.2, random_state=42, stratify=train_y
+)
+validation_model = build_placement_pipeline().fit(x_fit, y_fit)
+validation_probabilities = validation_model.predict_proba(x_valid)[:, 1]
+validation_roc_auc = float(roc_auc_score(y_valid, validation_probabilities))
+baseline = build_placement_pipeline().set_params(
+    model=LogisticRegression(max_iter=3000, random_state=42)
+).fit(x_fit, y_fit)
+baseline_roc_auc = float(roc_auc_score(y_valid, baseline.predict_proba(x_valid)[:, 1]))
+
+# Fit the deployed artifact on all training rows; keep test.csv held out for evaluation.
+placement_model = build_placement_pipeline().fit(train_x, train_y)
+test_predictions = placement_model.predict(test_x)
+test_probabilities = placement_model.predict_proba(test_x)[:, 1]
+
+legacy = pd.read_csv(LEGACY_DATA)
+placed = legacy[legacy.placed == 1]
+salary_train, salary_test, salary_y_train, salary_y_test = train_test_split(
+    placed[SALARY_FEATURES], placed["salary_lpa"], test_size=0.2, random_state=42
+)
+salary_model = Pipeline(
+    [("preprocess", make_salary_preprocessor()), ("model", Ridge(alpha=2.0))]
+).fit(salary_train, salary_y_train)
+salary_predictions = salary_model.predict(salary_test)
+
 metrics = {
-    "placement_model": winner,
-    "validation_roc_auc": validation,
-    "dataset_type": "synthetic demonstration data",
-    "records": int(len(df)),
-    "placement_share": float(y.mean()),
-    "accuracy": float(accuracy_score(y_test, pred)),
-    "balanced_accuracy": float(balanced_accuracy_score(y_test, pred)),
-    "precision": float(precision_score(y_test, pred, zero_division=0)),
-    "recall": float(recall_score(y_test, pred, zero_division=0)),
-    "f1": float(f1_score(y_test, pred, zero_division=0)),
-    "roc_auc": float(roc_auc_score(y_test, proba)),
-    "confusion_matrix": confusion_matrix(y_test, pred, labels=[0, 1]).tolist(),
-    "salary_mae_lpa": None,
-    "salary_r2": None,
+    "placement_model": "XGBoost",
+    "dataset_type": "Student Placement Dataset (supplied archive)",
+    "records": int(len(train_x)),
+    "test_records": int(len(test_x)),
+    "placement_share": float(train_y.mean()),
+    "accuracy": float(accuracy_score(test_y, test_predictions)),
+    "balanced_accuracy": float(balanced_accuracy_score(test_y, test_predictions)),
+    "precision": float(precision_score(test_y, test_predictions, zero_division=0)),
+    "recall": float(recall_score(test_y, test_predictions, zero_division=0)),
+    "f1": float(f1_score(test_y, test_predictions, zero_division=0)),
+    "roc_auc": float(roc_auc_score(test_y, test_probabilities)),
+    "confusion_matrix": confusion_matrix(test_y, test_predictions, labels=[0, 1]).tolist(),
+    "validation_roc_auc": {
+        "XGBoost (training holdout)": validation_roc_auc,
+        "Logistic Regression (training holdout)": baseline_roc_auc,
+    },
+    "dataset_sha256": {
+        "placement_train": hashlib.sha256(TRAIN_DATA.read_bytes()).hexdigest(),
+        "placement_test": hashlib.sha256(TEST_DATA.read_bytes()).hexdigest(),
+        "salary": hashlib.sha256(LEGACY_DATA.read_bytes()).hexdigest(),
+    },
+    "salary_dataset_type": "Synthetic demonstration cohort",
+    "salary_mae_lpa": float(mean_absolute_error(salary_y_test, salary_predictions)),
+    "salary_r2": float(r2_score(salary_y_test, salary_predictions)),
 }
-joblib.dump(classifier, MODELS / "placement_model.joblib")
 
-placed = df[df.placed == 1]
-Xs, ys = placed[FEATURES], placed["salary_lpa"]
-Xs_train, Xs_test, ys_train, ys_test = train_test_split(
-    Xs, ys, test_size=.20, random_state=42)
-salary_model = Pipeline([("preprocess", make_preprocessor()), ("model", Ridge(alpha=2.0))])
-salary_model.fit(Xs_train, ys_train)
-salary_pred = salary_model.predict(Xs_test)
-metrics["salary_mae_lpa"] = float(mean_absolute_error(ys_test, salary_pred))
-metrics["salary_r2"] = float(r2_score(ys_test, salary_pred))
+joblib.dump(placement_model, MODELS / "placement_model.joblib")
 joblib.dump(salary_model, MODELS / "salary_model.joblib")
-(MODELS / "metrics.json").write_text(json.dumps(metrics, indent=2))
-(MODELS / "feature_info.json").write_text(json.dumps({"features": FEATURES, "categorical": CAT, "numerical": NUM}, indent=2))
+(MODELS / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+(MODELS / "feature_info.json").write_text(
+    json.dumps(
+        {
+            "raw_features": MODEL_INPUT_COLUMNS,
+            "categorical": ["Gender", "Degree", "Branch"],
+            "engineered": ["Academic_Strength", "Experience_Score", "Skill_Power", "Risk_Score"],
+            "excluded": ["Student_ID", "Age", "Certifications"],
+        },
+        indent=2,
+    ),
+    encoding="utf-8",
+)
 print(json.dumps(metrics, indent=2))

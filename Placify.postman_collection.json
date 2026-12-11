@@ -103,7 +103,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('Expected API status', () => pm.response.to.have.status(200));",
-              "pm.test('Expected response data', () => { pm.expect(pm.response.json().validation_roc_auc).to.have.property('XGBoost'); });"
+              "pm.test('Expected response data', () => { pm.expect(pm.response.json().validation_roc_auc).to.be.an('object'); });"
             ]
           }
         }
@@ -161,8 +161,9 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"department\": \"CSE\",\n  \"cgpa\": 7.5,\n  \"tenth\": 80,\n  \"twelfth\": 78,\n  \"backlogs\": 0,\n  \"internships\": 1,\n  \"projects\": 2,\n  \"certifications\": 2,\n  \"aptitude\": 70,\n  \"communication\": 70,\n  \"technical\": 70,\n  \"skills\": [\n    \"Python\",\n    \"SQL\"\n  ]\n}"
-        }
+          "raw": "{\n  \"department\": \"ECE\",\n  \"cgpa\": 7.5,\n  \"tenth\": 80,\n  \"twelfth\": 78,\n  \"backlogs\": 0,\n  \"internships\": 1,\n  \"projects\": 2,\n  \"certifications\": 2,\n  \"aptitude\": 70,\n  \"communication\": 70,\n  \"technical\": 70,\n  \"skills\": [\n    \"Python\",\n    \"SQL\"\n  ],\n  \"gender\": \"Female\",\n  \"degree\": \"B.Tech\",\n  \"soft_skills\": 7\n}"
+        },
+        "description": "Complete both assessments for the signed-in student before calling this endpoint."
       },
       "event": [
         {

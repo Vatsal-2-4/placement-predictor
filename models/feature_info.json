@@ -1,44 +1,31 @@
 {
-  "features": [
-    "department",
-    "cgpa",
-    "tenth_pct",
-    "twelfth_pct",
-    "backlogs",
-    "internships",
-    "projects",
-    "certifications",
-    "aptitude_score",
-    "communication_score",
-    "technical_score",
-    "python",
-    "java",
-    "sql",
-    "ml",
-    "web_development",
-    "cloud",
-    "data_analytics"
+  "raw_features": [
+    "Gender",
+    "Degree",
+    "Branch",
+    "CGPA",
+    "Internships",
+    "Projects",
+    "Coding_Skills",
+    "Communication_Skills",
+    "Aptitude_Test_Score",
+    "Soft_Skills_Rating",
+    "Backlogs"
   ],
   "categorical": [
-    "department"
+    "Gender",
+    "Degree",
+    "Branch"
   ],
-  "numerical": [
-    "cgpa",
-    "tenth_pct",
-    "twelfth_pct",
-    "backlogs",
-    "internships",
-    "projects",
-    "certifications",
-    "aptitude_score",
-    "communication_score",
-    "technical_score",
-    "python",
-    "java",
-    "sql",
-    "ml",
-    "web_development",
-    "cloud",
-    "data_analytics"
+  "engineered": [
+    "Academic_Strength",
+    "Experience_Score",
+    "Skill_Power",
+    "Risk_Score"
+  ],
+  "excluded": [
+    "Student_ID",
+    "Age",
+    "Certifications"
   ]
 }

@@ -11,7 +11,7 @@ The student workspace uses React, TypeScript, Vite, Tailwind CSS, Lucide and Rec
 ### Supabase, Render and Vercel
 
 1. Create a Supabase project, enable email/password authentication, and set the Auth Site URL and allowed redirect URLs to your Vercel frontend and local development addresses as needed.
-2. Create a Render Blueprint from `render.yaml`. Enter `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and the Supabase PostgreSQL **session pooler** connection URL as `DATABASE_URL`. Use the `postgresql+psycopg://` scheme and add `sslmode=require`. Set `CORS_ORIGINS` to your frontend origin without a trailing slash.
+2. Create a Render Blueprint from `render.yaml`. Enter `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and the Supabase PostgreSQL **session pooler** connection URL as `DATABASE_URL`. Use the `postgresql+psycopg://` scheme and add `sslmode=require`. Before the first deployment, run the migrations and grant the dedicated runtime role as described below. Set `CORS_ORIGINS` to your frontend origin without a trailing slash.
 3. Import the repository in Vercel and select `frontend` as the root directory. Set `VITE_API_URL` to the Render HTTPS URL ending in `/api`. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to the same project used by Render.
 4. Open the frontend, register, and confirm your email if required. The API verifies access tokens against Supabase Auth and associates saved data with the Supabase user ID. The demo accounts created before this integration remain separate.
 
@@ -69,7 +69,8 @@ pip install -r requirements.txt
 $env:DATABASE_URL="postgresql+psycopg://placify:YOUR_PASSWORD@localhost:5432/placify"
 $env:JWT_SECRET="replace-this-with-a-long-random-secret"
 $env:CORS_ORIGINS="http://localhost:5173"
-uvicorn backend.app.main:app --reload --port 8000
+python -m alembic -c backend/alembic.ini upgrade head
+uvicorn backend.app.main:app --reload --port 8000 --no-access-log
 ```
 
 3. In a second terminal, in the `frontend` folder:
@@ -80,11 +81,17 @@ npm install
 npm run dev
 ```
 
-The app creates its prototype database tables on API startup. For a production service, replace this with reviewed schema migrations and institution-approved authentication and data controls.
+Apply schema migrations before starting FastAPI. Docker Compose does this automatically.
+
+```powershell
+python -m alembic -c backend/alembic.ini upgrade head
+```
+
+For Supabase, run migrations with an owner connection via `MIGRATION_DATABASE_URL`. The baseline keeps existing rows and enables row-level security. Run `backend/migrations/runtime_role.sql` as the owner, create a dedicated non-owner login, and grant it `placify_api`. Use that login in the runtime `DATABASE_URL`. The API enforces per-student access. Run migrations separately before deploying to Render so the running API does not need owner credentials.
 
 ## Model files
 
-The API loads the existing artifacts from `models/` and data from `data/`. If artifacts need to be regenerated, install the Python requirements and run:
+The API loads trained artifacts from `models/`. `train_models.py` trains the XGBoost placement classifier from `data/student_placement/train.csv`, evaluates it against the separate `test.csv`, and refreshes the Ridge salary estimator from the project’s synthetic `data/placement_data.csv`. To regenerate the artifacts, install the Python requirements and run:
 
 ```powershell
 python train_models.py
@@ -106,11 +113,21 @@ Placify_AI_Final/
 │   ├── src/App.tsx
 │   ├── src/api.ts
 │   └── package.json
-├── data/placement_data.csv
-├── models/                         # Existing trained artifacts and metrics
+├── data/placement_data.csv         # Synthetic cohort and sample salary data
+├── data/student_placement/         # Supplied classifier train/test CSV files
+├── models/                         # Trained artifacts and evaluation metrics
 ├── docker-compose.yml
 ├── prd.md
 └── design.md
 ```
 
 `app.py` is the original Streamlit prototype retained as a reference. The React/FastAPI application is the primary submission entry point.
+
+
+## Verify a deployed student journey
+
+Use two disposable, confirmed Supabase accounts. Set `PLACIFY_API_URL` to the Render API URL ending in `/api`, plus `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, then run `python verify_student_journey.py`. The script prompts for credentials, creates a sample attempt and plan action, and checks scoring, repeat submission, fresh sign-in persistence, and isolation between accounts.
+
+For a disposable local PostgreSQL database, set `PLACIFY_API_URL=http://127.0.0.1:8000/api` and `PLACIFY_VERIFY_LOCAL_DEMO=1`. With the local demo login enabled, the script creates two temporary test accounts and also checks prediction and SHAP output.
+
+On the Vercel frontend, register a demo account and follow its confirmation link if required. Answer some assessment questions, switch sections, reload, and return to the assessment to check the draft. Submit the assessment, add a missed topic to the plan, sign out, and sign back in to check that Home and the plan show the saved action.
