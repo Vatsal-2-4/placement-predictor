@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import json
 import os
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+from uuid import UUID
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -11,12 +14,14 @@ from typing import Annotated, Any
 import joblib
 import jwt
 import pandas as pd
+import numpy as np
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pwdlib import PasswordHash
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, create_engine, select
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, create_engine, select, text
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,7 +29,10 @@ DATA_PATH = ROOT / "data" / "placement_data.csv"
 MODELS_PATH = ROOT / "models"
 QUESTIONS_PATH = Path(__file__).resolve().parent.parent / "quiz_data.json"
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+psycopg://placify:placify@localhost:5432/placify")
-JWT_SECRET = os.getenv("JWT_SECRET", "development-only-change-this-secret")
+JWT_SECRET = os.getenv("JWT_SECRET")
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
+SUPABASE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
+LOCAL_AUTH = not SUPABASE_URL and bool(JWT_SECRET)
 JWT_ALGORITHM = "HS256"
 
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
@@ -123,6 +131,34 @@ def get_models() -> tuple[Any, Any]:
 
 
 @lru_cache
+def placement_explainer():
+    import shap
+
+    pipeline, _ = get_models()
+    transform = pipeline.named_steps["preprocess"]
+    estimator = pipeline.named_steps["model"]
+    background = np.asarray(transform.transform(get_data()[list(pipeline.feature_names_in_)].sample(64, random_state=42)))
+    if get_metrics().get("placement_model") == "XGBoost":
+        return shap.TreeExplainer(estimator, background)
+    return shap.LinearExplainer(estimator, background)
+
+
+def placement_factors(pipeline, row: pd.DataFrame) -> list[dict[str, Any]]:
+    transform = pipeline.named_steps["preprocess"]
+    values = placement_explainer()(np.asarray(transform.transform(row))).values[0]
+    factors: dict[str, float] = {}
+    for name, value in zip(transform.get_feature_names_out(), values):
+        feature = name.split("__", 1)[-1]
+        if feature.startswith("department_"):
+            feature = "department"
+        factors[feature] = factors.get(feature, 0.0) + float(value)
+    return [
+        {"feature": key.replace("_", " "), "contribution": round(value, 3)}
+        for key, value in sorted(factors.items(), key=lambda item: abs(item[1]), reverse=True)[:5]
+    ]
+
+
+@lru_cache
 def get_metrics() -> dict[str, Any]:
     return json.loads((MODELS_PATH / "metrics.json").read_text(encoding="utf-8"))
 
@@ -143,6 +179,33 @@ def create_token(user: User) -> str:
 
 
 def user_from_token(token: str, db: Session) -> User:
+    if SUPABASE_URL:
+        request = Request(f"{SUPABASE_URL}/auth/v1/user", headers={
+            "apikey": SUPABASE_KEY, "Authorization": f"Bearer {token}",
+        })
+        try:
+            with urlopen(request, timeout=8) as response:
+                identity = json.load(response)
+            subject = str(UUID(identity["id"]))
+        except HTTPError as error:
+            code = 401 if error.code in (401, 403) else 503
+            raise HTTPException(code, "Could not verify your Supabase session.") from error
+        except (URLError, TimeoutError, ValueError, KeyError) as error:
+            raise HTTPException(503, "Supabase Auth is temporarily unavailable.") from error
+
+        # A provider-scoped key keeps legacy demo accounts separate.
+        account_key = f"{subject}@supabase.invalid"
+        name = str((identity.get("user_metadata") or {}).get("name") or "Student")[:120]
+        statement = insert(User).values(email=account_key, name=name, password_hash="supabase")
+        statement = statement.on_conflict_do_nothing(index_elements=[User.email])
+        user = db.scalar(select(User).where(User.email == account_key))
+        if user is None:
+            db.execute(statement)
+            db.commit()
+            user = db.scalar(select(User).where(User.email == account_key))
+        return user
+    if not LOCAL_AUTH:
+        raise HTTPException(503, "Authentication is not configured.")
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
         user_id = int(payload["sub"])
@@ -165,7 +228,14 @@ DbDep = Annotated[Session, Depends(get_db)]
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    if SUPABASE_URL and not SUPABASE_KEY:
+        raise RuntimeError("Set SUPABASE_PUBLISHABLE_KEY when configuring Supabase Auth.")
+    with engine.begin() as connection:
+        Base.metadata.create_all(bind=connection)
+        if SUPABASE_URL:
+            for table in Base.metadata.sorted_tables:
+                name = connection.dialect.identifier_preparer.format_table(table)
+                connection.execute(text(f"ALTER TABLE {name} ENABLE ROW LEVEL SECURITY"))
     yield
 
 
@@ -186,6 +256,8 @@ def health() -> dict[str, str]:
 
 @app.post("/api/auth/register")
 def register(payload: RegisterRequest, db: DbDep) -> dict[str, Any]:
+    if not LOCAL_AUTH:
+        raise HTTPException(404, "Use Supabase to register.")
     email = payload.email.lower()
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
@@ -198,6 +270,8 @@ def register(payload: RegisterRequest, db: DbDep) -> dict[str, Any]:
 
 @app.post("/api/auth/login")
 def login(payload: Credentials, db: DbDep) -> dict[str, Any]:
+    if not LOCAL_AUTH:
+        raise HTTPException(404, "Use Supabase to sign in.")
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if not user or not password_hash.verify(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
@@ -261,6 +335,7 @@ def predict(payload: ProfileInput, user: UserDep, db: DbDep) -> dict[str, Any]:
     row = model_row(payload)
     probability = float(placement_model.predict_proba(row)[0, 1])
     salary = max(0.0, float(salary_model.predict(row)[0]))
+    factors = placement_factors(placement_model, row)
     actions = []
     if payload.cgpa < 7.5: actions.append("Strengthen core subjects with a regular study plan.")
     if payload.internships == 0: actions.append("Look for an internship, virtual experience, or industry project.")
@@ -269,7 +344,7 @@ def predict(payload: ProfileInput, user: UserDep, db: DbDep) -> dict[str, Any]:
     if payload.communication < 65: actions.append("Practise concise answers using specific examples.")
     if payload.technical < 65: actions.append("Review fundamentals and practise coding or subject questions.")
     if not actions: actions.append("Keep practising and tailor your projects to the roles you want.")
-    return {"probability": round(probability * 100, 1), "salary_lpa": round(salary, 2), "readiness": "Strong" if probability >= .75 else "Developing" if probability >= .5 else "Needs focus", "actions": actions, "notice": "Synthetic demonstration estimate. This is not a validated BMSIT placement prediction or guarantee."}
+    return {"factors": factors, "probability": round(probability * 100, 1), "salary_lpa": round(salary, 2), "readiness": "Strong" if probability >= .75 else "Developing" if probability >= .5 else "Needs focus", "actions": actions, "notice": "Synthetic demonstration estimate. This is not a validated BMSIT placement prediction or guarantee."}
 
 
 def public_questions(kind: str) -> list[dict[str, Any]]:

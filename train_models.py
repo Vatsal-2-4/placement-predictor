@@ -5,6 +5,8 @@ import subprocess
 import sys
 import joblib
 import pandas as pd
+from xgboost import XGBClassifier
+from sklearn.model_selection import cross_val_score, StratifiedKFold
 from sklearn.model_selection import train_test_split
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -41,10 +43,26 @@ X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=.20, random_state=42, stratify=y)
 classifier = Pipeline([("preprocess", make_preprocessor()),
                        ("model", LogisticRegression(max_iter=3000, class_weight="balanced"))])
+boosted = Pipeline([("preprocess", make_preprocessor()),
+                    ("model", XGBClassifier(n_estimators=120, max_depth=3,
+                                            learning_rate=.06, random_state=42, n_jobs=2))])
+folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+candidates = {"Logistic Regression": classifier, "XGBoost": boosted}
+validation = {
+    name: float(cross_val_score(model, X_train, y_train, scoring="roc_auc", cv=folds).mean())
+    for name, model in candidates.items()
+}
+winner = max(validation, key=validation.__getitem__)
+classifier = candidates[winner]
 classifier.fit(X_train, y_train)
+if winner != "XGBoost":
+    boosted.fit(X_train, y_train)
+joblib.dump(boosted, MODELS / "xgboost_comparison.joblib")
 pred = classifier.predict(X_test)
 proba = classifier.predict_proba(X_test)[:, 1]
 metrics = {
+    "placement_model": winner,
+    "validation_roc_auc": validation,
     "dataset_type": "synthetic demonstration data",
     "records": int(len(df)),
     "placement_share": float(y.mean()),

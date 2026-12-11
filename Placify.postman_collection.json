@@ -1,0 +1,220 @@
+{
+  "info": {
+    "name": "Placify API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "supabase_url",
+      "value": ""
+    },
+    {
+      "key": "publishable_key",
+      "value": ""
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Supabase sign-in",
+      "request": {
+        "method": "POST",
+        "url": "{{supabase_url}}/auth/v1/token?grant_type=password",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "apikey",
+            "value": "{{publishable_key}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) pm.collectionVariables.set('access_token', pm.response.json().access_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/health",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected API status', () => pm.response.to.have.status(200));",
+              "pm.test('Expected response data', () => { pm.expect(pm.response.json().status).to.eql('ok'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Model metrics",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/model-metrics",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected API status', () => pm.response.to.have.status(200));",
+              "pm.test('Expected response data', () => { pm.expect(pm.response.json().validation_roc_auc).to.have.property('XGBoost'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Saved progress",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/progress",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected API status', () => pm.response.to.have.status(200));",
+              "pm.test('Expected response data', () => { pm.expect(pm.response.json().actions).to.be.an('array'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Placement estimate and SHAP",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/predict",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"department\": \"CSE\",\n  \"cgpa\": 7.5,\n  \"tenth\": 80,\n  \"twelfth\": 78,\n  \"backlogs\": 0,\n  \"internships\": 1,\n  \"projects\": 2,\n  \"certifications\": 2,\n  \"aptitude\": 70,\n  \"communication\": 70,\n  \"technical\": 70,\n  \"skills\": [\n    \"Python\",\n    \"SQL\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected API status', () => pm.response.to.have.status(200));",
+              "pm.test('Expected response data', () => { const result = pm.response.json(); pm.expect(result.probability).to.be.within(0, 100); pm.expect(result.factors).to.have.lengthOf(5); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Add preparation action",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/plan/actions",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Practise five SQL joins\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected API status', () => pm.response.to.have.status(201));",
+              "pm.test('Expected response data', () => { pm.expect(pm.response.json().completed).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

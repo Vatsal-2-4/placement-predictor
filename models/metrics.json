@@ -1,4 +1,9 @@
 {
+  "placement_model": "Logistic Regression",
+  "validation_roc_auc": {
+    "Logistic Regression": 0.7591445216285648,
+    "XGBoost": 0.743628833111755
+  },
   "dataset_type": "synthetic demonstration data",
   "records": 1600,
   "placement_share": 0.660625,
@@ -19,5 +24,5 @@
     ]
   ],
   "salary_mae_lpa": 0.5790445804196763,
-  "salary_r2": 0.45509468851422186
+  "salary_r2": 0.45509468851422197
 }

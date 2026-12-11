@@ -4,12 +4,27 @@ Placify is a placement-preparation prototype for students. The current submissio
 
 > **Academic demo:** The included 1,600-record dataset, company summaries, model predictions, and model metrics are synthetic examples. They are not validated BMSIT placement results and must not be used for hiring, eligibility, or other high-stakes decisions. Use a demo email and do not enter sensitive personal information.
 
-## Stack
+## Stack and deployment
+
+The student workspace uses React, TypeScript, Vite, Tailwind CSS, Lucide and Recharts. FastAPI uses PostgreSQL for preparation progress. The [training notebook](placement_training.ipynb) runs the Pandas, NumPy and scikit-learn pipeline, compares Logistic Regression with XGBoost, and writes Joblib artifacts. The API returns SHAP contributions beside each placement estimate. Import [the Postman collection](Placify.postman_collection.json) to exercise the API.
+
+### Supabase, Render and Vercel
+
+1. Create a Supabase project, enable email/password authentication, and set the Auth Site URL and allowed redirect URLs to your Vercel frontend and local development addresses as needed.
+2. Create a Render Blueprint from `render.yaml`. Enter `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and the Supabase PostgreSQL **session pooler** connection URL as `DATABASE_URL`. Use the `postgresql+psycopg://` scheme and add `sslmode=require`. Set `CORS_ORIGINS` to your frontend origin without a trailing slash.
+3. Import the repository in Vercel and select `frontend` as the root directory. Set `VITE_API_URL` to the Render HTTPS URL ending in `/api`. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to the same project used by Render.
+4. Open the frontend, register, and confirm your email if required. The API verifies access tokens against Supabase Auth and associates saved data with the Supabase user ID. The demo accounts created before this integration remain separate.
+
+For local Supabase Auth with Docker, set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the root `.env` before starting Compose. Compose still runs the local PostgreSQL service for progress. With these values unset, Compose uses its local demo login. For standalone Vite, put the `VITE_` values in `frontend/.env.local`.
+
+To open the notebook, install `jupyterlab` in the project Python environment, run `jupyter lab` from the project root, and open `placement_training.ipynb`. The notebook retrains and overwrites the demo artifacts in `models/`; restart FastAPI after retraining to reload them.
+
+## Components
 
 - **Frontend:** React, TypeScript, Vite, Lucide icons, custom responsive CSS.
 - **API:** FastAPI, Pydantic, SQLAlchemy.
 - **Database:** PostgreSQL; accounts, profiles, assessment attempts, and preparation actions persist there.
-- **Models:** Existing Logistic Regression placement classifier and Ridge Regression salary model, loaded by the Python API.
+- **Models:** The model with the best mean validation ROC–AUC serves placement estimates. Ridge Regression serves sample salary estimates.
 - **Data tools:** Pandas, NumPy, scikit-learn, Joblib, Plotly is retained in the legacy Streamlit demo.
 
 ## Features

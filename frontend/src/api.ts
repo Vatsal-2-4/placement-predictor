@@ -50,7 +50,7 @@ export interface AuthResponse { token: string; user: User }
 export interface Meta { departments: string[]; skills: string[]; notice: string }
 export interface Overview { records: number; placement_rate: number; average_package: number; highest_package: number; departments: { department: string; rate: number }[]; years: { year: number; rate: number }[]; synthetic: boolean }
 export interface Profile { department: string; cgpa: number; tenth: number; twelfth: number; backlogs: number; internships: number; projects: number; certifications: number; aptitude: number; communication: number; technical: number; skills: string[] }
-export interface Prediction { probability: number; salary_lpa: number; readiness: string; actions: string[]; notice: string }
+export interface Prediction { factors: { feature: string; contribution: number }[]; probability: number; salary_lpa: number; readiness: string; actions: string[]; notice: string }
 export type AssessmentKind = 'technical' | 'communication'
 export interface Question { id: number; topic: string; question: string; options: string[] }
 export interface AssessmentResult { id: number; kind: AssessmentKind; score: number; total: number; percent: number; topic_scores: Record<string, { score: number; total: number }>; review: { id: number; topic: string; question: string; selected: number; correct: number; is_correct: boolean }[] }
@@ -60,4 +60,4 @@ export interface Progress { profile: Profile | null; attempts: Attempt[]; action
 export interface SkillInsights { department: string; skills: { skill: string; coverage: number }[]; synthetic: boolean }
 export interface CompanyInsights { companies: { company: string; hires: number; average_package: number; highest_package: number }[]; synthetic: boolean }
 export interface SupportInsights { threshold: number; records: number; share: number; notice: string }
-export interface ModelMetrics { dataset_type: string; records: number; accuracy: number; balanced_accuracy: number; precision: number; recall: number; f1: number; roc_auc: number; confusion_matrix: number[][]; salary_mae_lpa: number; salary_r2: number }
+export interface ModelMetrics { placement_model?: string; validation_roc_auc?: Record<string, number>; dataset_type: string; records: number; accuracy: number; balanced_accuracy: number; precision: number; recall: number; f1: number; roc_auc: number; confusion_matrix: number[][]; salary_mae_lpa: number; salary_r2: number }
