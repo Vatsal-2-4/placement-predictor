@@ -1,0 +1,23 @@
+{
+  "dataset_type": "synthetic demonstration data",
+  "records": 1600,
+  "placement_share": 0.660625,
+  "accuracy": 0.71875,
+  "balanced_accuracy": 0.7157702508804731,
+  "precision": 0.827027027027027,
+  "recall": 0.7251184834123223,
+  "f1": 0.7727272727272727,
+  "roc_auc": 0.8045132397060741,
+  "confusion_matrix": [
+    [
+      77,
+      32
+    ],
+    [
+      58,
+      153
+    ]
+  ],
+  "salary_mae_lpa": 0.5790445804196763,
+  "salary_r2": 0.45509468851422186
+}

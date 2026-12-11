@@ -1,0 +1,44 @@
+{
+  "features": [
+    "department",
+    "cgpa",
+    "tenth_pct",
+    "twelfth_pct",
+    "backlogs",
+    "internships",
+    "projects",
+    "certifications",
+    "aptitude_score",
+    "communication_score",
+    "technical_score",
+    "python",
+    "java",
+    "sql",
+    "ml",
+    "web_development",
+    "cloud",
+    "data_analytics"
+  ],
+  "categorical": [
+    "department"
+  ],
+  "numerical": [
+    "cgpa",
+    "tenth_pct",
+    "twelfth_pct",
+    "backlogs",
+    "internships",
+    "projects",
+    "certifications",
+    "aptitude_score",
+    "communication_score",
+    "technical_score",
+    "python",
+    "java",
+    "sql",
+    "ml",
+    "web_development",
+    "cloud",
+    "data_analytics"
+  ]
+}
