@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api'
+const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8000/api')
 
 export class ApiError extends Error {
   status: number
@@ -35,8 +35,8 @@ export const api = {
   progress: (token: string) => request<Progress>('/progress', token),
   saveProfile: (token: string, profile: Profile) => request<{ profile: Profile }>('/profile', token, { method: 'PUT', body: JSON.stringify(profile) }),
   predict: (token: string, profile: Profile) => request<Prediction>('/predict', token, { method: 'POST', body: JSON.stringify(profile) }),
-  assessment: (token: string, kind: AssessmentKind) => request<{ kind: AssessmentKind; questions: Question[] }>(`/assessments/${kind}`, token),
-  submitAssessment: (token: string, kind: AssessmentKind, answers: number[], submission_id: string) => request<AssessmentResult>(`/assessments/${kind}/submit`, token, { method: 'POST', body: JSON.stringify({ answers, submission_id }) }),
+  assessment: (token: string, kind: AssessmentKind) => request<{ kind: AssessmentKind; level: AssessmentLevel; questions: Question[] }>(`/assessments/${kind}`, token),
+  submitAssessment: (token: string, kind: AssessmentKind, question_ids: number[], answers: number[], submission_id: string) => request<AssessmentResult>(`/assessments/${kind}/submit`, token, { method: 'POST', body: JSON.stringify({ question_ids, answers, submission_id }) }),
   skillInsights: (department: string) => request<SkillInsights>(`/insights/skills${department ? `?department=${encodeURIComponent(department)}` : ''}`),
   companies: () => request<CompanyInsights>('/insights/companies'),
   support: (threshold: number) => request<SupportInsights>(`/insights/support?threshold=${threshold}`),
@@ -52,7 +52,8 @@ export interface Overview { records: number; placement_rate: number; average_pac
 export interface Profile { department: string; gender: string; degree: string; cgpa: number; tenth: number; twelfth: number; backlogs: number; internships: number; projects: number; certifications: number; aptitude: number; communication: number; technical: number; soft_skills: number; skills: string[] }
 export interface Prediction { provenance: { placement_model: string; placement_dataset: string; placement_version: string; salary_model: string; salary_dataset: string; salary_version: string }; factors: { feature: string; contribution: number }[]; probability: number; salary_lpa: number; readiness: string; actions: string[]; notice: string }
 export type AssessmentKind = 'technical' | 'communication'
-export interface Question { id: number; topic: string; question: string; options: string[] }
+export type AssessmentLevel = 'foundation' | 'developing' | 'advanced'
+export interface Question { id: number; topic: string; question: string; options: string[]; difficulty: AssessmentLevel }
 export interface AssessmentResult { id: number; kind: AssessmentKind; score: number; total: number; percent: number; topic_scores: Record<string, { score: number; total: number }>; review: { id: number; topic: string; question: string; selected: number; correct: number; is_correct: boolean; explanation?: string }[] }
 export interface Attempt { id: number; kind: AssessmentKind; score: number; total: number; percent: number; topic_scores: Record<string, { score: number; total: number }>; created_at: string }
 export interface PlanAction { id: number; text: string; completed: boolean }

@@ -1,0 +1,60 @@
+.workbook-chart-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.workbook-chart-rows li {
+  border-bottom: 1px solid var(--border);
+}
+
+.workbook-chart-rows button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(40px, 2fr) minmax(7ch, auto);
+  align-items: center;
+  gap: clamp(8px, 2vw, 20px);
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 7px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.workbook-chart-rows button:hover,
+.workbook-chart-rows button[aria-pressed="true"] {
+  background: var(--surface-subtle);
+}
+
+.workbook-chart-rows strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.workbook-chart-track {
+  height: 7px;
+  background: #e8ebe0;
+}
+
+.workbook-chart-track > span {
+  display: block;
+  height: 100%;
+  background: #67866d;
+}
+
+@media (max-width: 480px) {
+  .workbook-chart-rows button {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 5px;
+  }
+
+  .workbook-chart-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

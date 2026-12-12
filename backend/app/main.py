@@ -4,6 +4,7 @@ import json
 import hashlib
 import logging
 import os
+import random
 from time import perf_counter
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
@@ -126,6 +127,7 @@ class ProfileInput(BaseModel):
 
 class AssessmentSubmission(BaseModel):
     answers: list[int]
+    question_ids: list[int] = Field(default_factory=list)
     submission_id: UUID | None = None
 
 
@@ -454,38 +456,77 @@ def predict(payload: ProfileInput, user: UserDep, db: DbDep) -> dict[str, Any]:
     return {"provenance": model_provenance(), "factors": factors, "probability": round(probability * 100, 1), "salary_lpa": round(salary, 2), "readiness": "Strong" if probability >= .75 else "Developing" if probability >= .5 else "Needs focus", "actions": actions, "notice": "The placement score is based on the supplied dataset and is not validated for real placement or eligibility decisions. The package estimate remains from a separate synthetic demonstration model."}
 
 
-def public_questions(kind: str) -> list[dict[str, Any]]:
+def public_questions(kind: str, user: User, db: Session) -> tuple[list[dict[str, Any]], str]:
     if kind not in {"technical", "communication"}:
         raise HTTPException(status_code=404, detail="Assessment not found.")
     key = "TECH" if kind == "technical" else "COMM"
-    return [{"id": i, "topic": q[0], "question": q[1], "options": q[2]} for i, q in enumerate(get_questions()[key])]
+    previous = db.scalar(
+        select(AssessmentAttempt)
+        .where(AssessmentAttempt.user_id == user.id, AssessmentAttempt.kind == kind)
+        .order_by(AssessmentAttempt.created_at.desc(), AssessmentAttempt.id.desc())
+        .limit(1)
+    )
+    level = "foundation" if previous is None or previous.score / max(previous.total, 1) < 0.5 else (
+        "developing" if previous.score / max(previous.total, 1) < 0.8 else "advanced"
+    )
+    questions = get_questions()[key]
+    pools = {
+        difficulty: [i for i, question in enumerate(questions) if question[5] == difficulty]
+        for difficulty in ("foundation", "developing", "advanced")
+    }
+    mix = {
+        "foundation": {"foundation": 10, "developing": 5},
+        "developing": {"foundation": 5, "developing": 5, "advanced": 5},
+        "advanced": {"developing": 5, "advanced": 10},
+    }[level]
+    chooser = random.Random(f"{user.id}:{kind}:{previous.id if previous else 0}")
+    selected = [
+        question_id
+        for difficulty, count in mix.items()
+        for question_id in chooser.sample(pools[difficulty], count)
+    ]
+    chooser.shuffle(selected)
+    return [
+        {"id": i, "topic": questions[i][0], "question": questions[i][1], "options": questions[i][2], "difficulty": questions[i][5]}
+        for i in selected
+    ], level
 
 
 @app.get("/api/assessments/{kind}")
-def assessment(kind: str, user: UserDep) -> dict[str, Any]:
-    return {"kind": kind, "questions": public_questions(kind)}
+def assessment(kind: str, user: UserDep, db: DbDep) -> dict[str, Any]:
+    questions, level = public_questions(kind, user, db)
+    return {"kind": kind, "level": level, "questions": questions}
 
 
 @app.post("/api/assessments/{kind}/submit")
 def submit_assessment(kind: str, payload: AssessmentSubmission, user: UserDep, db: DbDep) -> dict[str, Any]:
-    questions = get_questions().get("TECH" if kind == "technical" else "COMM" if kind == "communication" else "")
-    if not questions:
+    bank = get_questions().get("TECH" if kind == "technical" else "COMM" if kind == "communication" else "")
+    if not bank:
         raise HTTPException(status_code=404, detail="Assessment not found.")
-    if len(payload.answers) != len(questions) or any(answer < 0 or answer >= len(q[2]) for answer, q in zip(payload.answers, questions)):
+    question_ids = payload.question_ids or list(range(15))
+    if (
+        len(payload.answers) != 15
+        or len(question_ids) != 15
+        or len(set(question_ids)) != 15
+        or any(index < 0 or index >= len(bank) for index in question_ids)
+    ):
+        raise HTTPException(status_code=422, detail="Submit 15 distinct questions with an answer for each.")
+    questions = [bank[index] for index in question_ids]
+    if any(answer < 0 or answer >= len(q[2]) for answer, q in zip(payload.answers, questions)):
         raise HTTPException(status_code=422, detail="Answer every question before submitting.")
     score = sum(answer == q[3] for answer, q in zip(payload.answers, questions))
     topic_results = {}
     for topic in dict.fromkeys(q[0] for q in questions):
         indices = [i for i, q in enumerate(questions) if q[0] == topic]
         topic_results[topic] = {"score": sum(payload.answers[i] == questions[i][3] for i in indices), "total": len(indices)}
-    review = [{"id": i, "topic": q[0], "question": q[1], "selected": payload.answers[i], "correct": q[3], "is_correct": payload.answers[i] == q[3], "explanation": q[4]} for i, q in enumerate(questions)]
+    review = [{"id": question_ids[i], "topic": q[0], "question": q[1], "selected": payload.answers[i], "correct": q[3], "is_correct": payload.answers[i] == q[3], "explanation": q[4]} for i, q in enumerate(questions)]
     result = {"kind": kind, "score": score, "total": len(questions), "percent": round(score / len(questions) * 100, 1), "topic_scores": topic_results, "review": review}
     if payload.submission_id is not None:
         key = str(payload.submission_id)
         db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"{user.id}:{key}"})
         receipt = db.get(AssessmentReceipt, (user.id, key))
         if receipt:
-            if receipt.result["kind"] != kind or [item["selected"] for item in receipt.result["review"]] != payload.answers:
+            if receipt.result["kind"] != kind or [item["id"] for item in receipt.result["review"]] != question_ids or [item["selected"] for item in receipt.result["review"]] != payload.answers:
                 raise HTTPException(409, "This submission ID was already used for different answers.")
             return receipt.result
     attempt = AssessmentAttempt(user_id=user.id, kind=kind, score=score, total=len(questions), topic_scores=topic_results)

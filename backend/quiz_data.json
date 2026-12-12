@@ -10,7 +10,8 @@
         "Dictionary"
       ],
       2,
-      "A set stores each distinct value once and makes no ordering guarantee."
+      "A set stores each distinct value once and makes no ordering guarantee.",
+      "developing"
     ],
     [
       "Python",
@@ -22,7 +23,8 @@
         "O(n²)"
       ],
       0,
-      "A dictionary uses a hash table, so lookup usually avoids scanning all entries."
+      "A dictionary uses a hash table, so lookup usually avoids scanning all entries.",
+      "advanced"
     ],
     [
       "Python",
@@ -34,7 +36,8 @@
         "lambda"
       ],
       1,
-      "The def statement introduces a named function and its body."
+      "The def statement introduces a named function and its body.",
+      "foundation"
     ],
     [
       "Python",
@@ -46,7 +49,8 @@
         "6"
       ],
       1,
-      "len counts entries in a list, and this list contains three entries."
+      "len counts entries in a list, and this list contains three entries.",
+      "foundation"
     ],
     [
       "Python",
@@ -58,7 +62,8 @@
         "Tuple"
       ],
       3,
-      "A tuple does not allow replacing elements after creation."
+      "A tuple does not allow replacing elements after creation.",
+      "foundation"
     ],
     [
       "SQL",
@@ -70,7 +75,8 @@
         "GROUP BY"
       ],
       1,
-      "WHERE filters individual input rows before GROUP BY forms groups."
+      "WHERE filters individual input rows before GROUP BY forms groups.",
+      "foundation"
     ],
     [
       "SQL",
@@ -82,7 +88,8 @@
         "DISTINCT"
       ],
       2,
-      "HAVING filters groups after aggregation, so it can use aggregate results."
+      "HAVING filters groups after aggregation, so it can use aggregate results.",
+      "developing"
     ],
     [
       "SQL",
@@ -94,7 +101,8 @@
         "UPDATE"
       ],
       2,
-      "DROP removes the table definition, whereas DELETE removes rows."
+      "DROP removes the table definition, whereas DELETE removes rows.",
+      "foundation"
     ],
     [
       "SQL",
@@ -106,7 +114,8 @@
         "CROSS JOIN"
       ],
       0,
-      "An INNER JOIN keeps a row only when its join condition matches on both sides."
+      "An INNER JOIN keeps a row only when its join condition matches on both sides.",
+      "developing"
     ],
     [
       "SQL",
@@ -118,7 +127,8 @@
         "TOTAL()"
       ],
       1,
-      "COUNT(*) counts rows, while COUNT(column) skips rows where that column is NULL."
+      "COUNT(*) counts rows, while COUNT(column) skips rows where that column is NULL.",
+      "foundation"
     ],
     [
       "DSA",
@@ -130,7 +140,8 @@
         "Tree"
       ],
       1,
-      "A queue serves entries in arrival order, so the first entry added is the first removed."
+      "A queue serves entries in arrival order, so the first entry added is the first removed.",
+      "foundation"
     ],
     [
       "DSA",
@@ -142,7 +153,8 @@
         "Hashed"
       ],
       1,
-      "Binary search uses order to decide which half cannot contain the target."
+      "Binary search uses order to decide which half cannot contain the target.",
+      "developing"
     ],
     [
       "DSA",
@@ -154,7 +166,8 @@
         "O(1)"
       ],
       1,
-      "Each step halves the search range, so the number of steps grows logarithmically."
+      "Each step halves the search range, so the number of steps grows logarithmically.",
+      "advanced"
     ],
     [
       "DSA",
@@ -166,7 +179,8 @@
         "Level order"
       ],
       2,
-      "Preorder processes the root before traversing the left and right subtrees."
+      "Preorder processes the root before traversing the left and right subtrees.",
+      "developing"
     ],
     [
       "DSA",
@@ -178,7 +192,8 @@
         "Hash table"
       ],
       1,
-      "A call stack stores unfinished calls so execution can resume when each recursive call returns."
+      "A call stack stores unfinished calls so execution can resume when each recursive call returns.",
+      "developing"
     ],
     [
       "ML",
@@ -190,7 +205,8 @@
         "Association"
       ],
       1,
-      "House price is a numeric target, which makes this a regression problem."
+      "House price is a numeric target, which makes this a regression problem.",
+      "foundation"
     ],
     [
       "ML",
@@ -202,7 +218,8 @@
         "Linear Regression"
       ],
       0,
-      "K-means groups points around learned centers without requiring class labels."
+      "K-means groups points around learned centers without requiring class labels.",
+      "developing"
     ],
     [
       "ML",
@@ -214,7 +231,8 @@
         "Always has high bias"
       ],
       1,
-      "An overfit model learns patterns specific to its training set that do not generalize well."
+      "An overfit model learns patterns specific to its training set that do not generalize well.",
+      "advanced"
     ],
     [
       "ML",
@@ -226,7 +244,8 @@
         "Data sorting"
       ],
       1,
-      "A holdout is excluded from training, so its performance provides an independent check."
+      "A holdout is excluded from training, so its performance provides an independent check.",
+      "developing"
     ],
     [
       "ML",
@@ -238,7 +257,8 @@
         "Regression residuals"
       ],
       1,
-      "A confusion matrix counts combinations of predicted and actual class labels."
+      "A confusion matrix counts combinations of predicted and actual class labels.",
+      "advanced"
     ],
     [
       "DBMS",
@@ -250,7 +270,8 @@
         "4NF"
       ],
       1,
-      "Second normal form requires non-key attributes to depend on the whole candidate key, removing partial dependencies."
+      "Second normal form requires non-key attributes to depend on the whole candidate key, removing partial dependencies.",
+      "advanced"
     ],
     [
       "DBMS",
@@ -262,7 +283,8 @@
         "A text field"
       ],
       1,
-      "A primary key uniquely identifies a row and must have a value."
+      "A primary key uniquely identifies a row and must have a value.",
+      "foundation"
     ],
     [
       "DBMS",
@@ -274,7 +296,8 @@
         "Durability"
       ],
       2,
-      "Atomicity ensures a transaction commits in full or has all its changes rolled back."
+      "Atomicity ensures a transaction commits in full or has all its changes rolled back.",
+      "advanced"
     ],
     [
       "DBMS",
@@ -286,7 +309,8 @@
         "Create backups"
       ],
       1,
-      "A foreign key references a key in a related table and helps maintain referential integrity."
+      "A foreign key references a key in a related table and helps maintain referential integrity.",
+      "developing"
     ],
     [
       "DBMS",
@@ -298,7 +322,8 @@
         "GRANT"
       ],
       1,
-      "UPDATE changes values in existing rows. A WHERE clause limits which rows are affected."
+      "UPDATE changes values in existing rows. A WHERE clause limits which rows are affected.",
+      "advanced"
     ],
     [
       "Networks",
@@ -310,7 +335,8 @@
         "DHCP"
       ],
       0,
-      "HTTPS uses TLS to protect HTTP traffic in transit."
+      "HTTPS uses TLS to protect HTTP traffic in transit.",
+      "advanced"
     ],
     [
       "Networks",
@@ -322,7 +348,8 @@
         "Repeater"
       ],
       2,
-      "A router uses network-layer addressing to send packets between networks."
+      "A router uses network-layer addressing to send packets between networks.",
+      "foundation"
     ],
     [
       "Networks",
@@ -334,7 +361,8 @@
         "Transfer email"
       ],
       1,
-      "DNS looks up records such as the IP address associated with a domain name."
+      "DNS looks up records such as the IP address associated with a domain name.",
+      "developing"
     ],
     [
       "Networks",
@@ -346,7 +374,8 @@
         "ICMP"
       ],
       2,
-      "TCP uses an established connection, acknowledgments and retransmission to deliver an ordered byte stream reliably."
+      "TCP uses an established connection, acknowledgments and retransmission to deliver an ordered byte stream reliably.",
+      "advanced"
     ],
     [
       "Networks",
@@ -358,7 +387,8 @@
         "A CPU core"
       ],
       0,
-      "An IP address is assigned to a network interface for addressing and routing."
+      "An IP address is assigned to a network interface for addressing and routing.",
+      "advanced"
     ]
   ],
   "COMM": [
@@ -372,7 +402,8 @@
         "Change the topic"
       ],
       2,
-      "Honesty makes the limits of your answer clear while showing how you would investigate."
+      "Honesty makes the limits of your answer clear while showing how you would investigate.",
+      "foundation"
     ],
     [
       "Teamwork",
@@ -384,7 +415,8 @@
         "Immediately leave the team"
       ],
       1,
-      "A recovery plan addresses the cause of the delay and gives both teammates something concrete to do."
+      "A recovery plan addresses the cause of the delay and gives both teammates something concrete to do.",
+      "foundation"
     ],
     [
       "Introduction",
@@ -396,7 +428,8 @@
         "Only marks"
       ],
       1,
-      "A focused introduction gives the interviewer relevant evidence early and leaves room for follow-up."
+      "A focused introduction gives the interviewer relevant evidence early and leaves room for follow-up.",
+      "foundation"
     ],
     [
       "Professionalism",
@@ -408,7 +441,8 @@
         "Refuse to answer"
       ],
       2,
-      "A respectful explanation makes your reasoning visible and gives you a chance to learn from a different view."
+      "A respectful explanation makes your reasoning visible and gives you a chance to learn from a different view.",
+      "foundation"
     ],
     [
       "Behavioural",
@@ -420,7 +454,8 @@
         "A memorised unrelated speech"
       ],
       1,
-      "A specific example lets the interviewer distinguish what the group achieved from what you contributed."
+      "A specific example lets the interviewer distinguish what the group achieved from what you contributed.",
+      "developing"
     ],
     [
       "Listening",
@@ -432,7 +467,8 @@
         "Change topic"
       ],
       1,
-      "A short clarification prevents a detailed answer to the wrong question."
+      "A short clarification prevents a detailed answer to the wrong question.",
+      "foundation"
     ],
     [
       "Adaptability",
@@ -444,7 +480,8 @@
         "Blame the interviewer"
       ],
       2,
-      "Connecting related knowledge shows how you adapt while giving an accurate account of your experience."
+      "Connecting related knowledge shows how you adapt while giving an accurate account of your experience.",
+      "foundation"
     ],
     [
       "Conciseness",
@@ -456,7 +493,8 @@
         "Unrelated but entertaining"
       ],
       0,
-      "A concise answer makes the main point easy to follow and can be expanded if asked."
+      "A concise answer makes the main point easy to follow and can be expanded if asked.",
+      "foundation"
     ],
     [
       "Conflict",
@@ -468,7 +506,8 @@
         "Escalate without discussion"
       ],
       1,
-      "Shared evidence gives the team a basis for a decision beyond personal preference."
+      "Shared evidence gives the team a basis for a decision beyond personal preference.",
+      "developing"
     ],
     [
       "Feedback",
@@ -480,7 +519,8 @@
         "Argue that you are always right"
       ],
       1,
-      "An example and concrete advice turn vague feedback into a change you can try."
+      "An example and concrete advice turn vague feedback into a change you can try.",
+      "foundation"
     ],
     [
       "Leadership",
@@ -492,7 +532,8 @@
         "Cancel communication"
       ],
       1,
-      "Clear priorities, owners and next steps make it easier for a team to coordinate."
+      "Clear priorities, owners and next steps make it easier for a team to coordinate.",
+      "developing"
     ],
     [
       "Time management",
@@ -504,7 +545,8 @@
         "Wait for reminders"
       ],
       1,
-      "Deadlines and impact give you a basis for choosing what to do first."
+      "Deadlines and impact give you a basis for choosing what to do first.",
+      "developing"
     ],
     [
       "Customer focus",
@@ -516,7 +558,8 @@
         "Blame the user"
       ],
       1,
-      "Understanding the impact helps you agree on a relevant next step with the customer."
+      "Understanding the impact helps you agree on a relevant next step with the customer.",
+      "foundation"
     ],
     [
       "Presentation",
@@ -528,7 +571,8 @@
         "Criticise the audience"
       ],
       1,
-      "Pausing and inviting questions lets you check understanding before continuing."
+      "Pausing and inviting questions lets you check understanding before continuing.",
+      "developing"
     ],
     [
       "Remote teamwork",
@@ -540,7 +584,8 @@
         "Complain publicly"
       ],
       1,
-      "Context and a clear request give a remote teammate enough information to act asynchronously."
+      "Context and a clear request give a remote teammate enough information to act asynchronously.",
+      "developing"
     ],
     [
       "Ownership",
@@ -552,7 +597,8 @@
         "Wait until someone finds it"
       ],
       1,
-      "Early disclosure limits the impact and a proposed correction helps the team recover."
+      "Early disclosure limits the impact and a proposed correction helps the team recover.",
+      "developing"
     ],
     [
       "Integrity",
@@ -564,7 +610,8 @@
         "Avoid all questions"
       ],
       1,
-      "Accurately describing your contribution builds trust and gives you evidence you can explain."
+      "Accurately describing your contribution builds trust and gives you evidence you can explain.",
+      "advanced"
     ],
     [
       "Pressure",
@@ -576,7 +623,8 @@
         "Ignore quality"
       ],
       1,
-      "Breaking up the work makes progress visible. Early communication gives people time to help."
+      "Breaking up the work makes progress visible. Early communication gives people time to help.",
+      "developing"
     ],
     [
       "Questioning",
@@ -588,7 +636,8 @@
         "Wait until delivery"
       ],
       1,
-      "Focused questions reduce uncertainty while showing which details you already understand."
+      "Focused questions reduce uncertainty while showing which details you already understand.",
+      "developing"
     ],
     [
       "Negotiation",
@@ -600,7 +649,8 @@
         "Ignore the request"
       ],
       1,
-      "Explaining constraints and offering an alternative makes it possible to agree on a plan you can deliver."
+      "Explaining constraints and offering an alternative makes it possible to agree on a plan you can deliver.",
+      "advanced"
     ],
     [
       "Interview nerves",
@@ -612,7 +662,8 @@
         "Cancel automatically"
       ],
       1,
-      "Preparation gives you examples to draw on, and slowing your breathing can help you pause before answering."
+      "Preparation gives you examples to draw on, and slowing your breathing can help you pause before answering.",
+      "foundation"
     ],
     [
       "Career goals",
@@ -624,7 +675,8 @@
         "Promise an executive role immediately"
       ],
       1,
-      "A realistic direction connects your interests to how you hope to learn and contribute."
+      "A realistic direction connects your interests to how you hope to learn and contribute.",
+      "advanced"
     ],
     [
       "Failure",
@@ -636,7 +688,8 @@
         "Avoid answering"
       ],
       1,
-      "Describing what changed shows reflection and provides evidence that you learned from the experience."
+      "Describing what changed shows reflection and provides evidence that you learned from the experience.",
+      "advanced"
     ],
     [
       "Diversity",
@@ -648,7 +701,8 @@
         "Refuse collaboration"
       ],
       1,
-      "Agreeing on shared practices makes differences in working style easier to accommodate."
+      "Agreeing on shared practices makes differences in working style easier to accommodate.",
+      "advanced"
     ],
     [
       "Email etiquette",
@@ -660,7 +714,8 @@
         "Unrelated attachments"
       ],
       1,
-      "A clear subject and request help recipients understand what they need to do."
+      "A clear subject and request help recipients understand what they need to do.",
+      "developing"
     ],
     [
       "Meeting skills",
@@ -672,7 +727,8 @@
         "Avoid decisions"
       ],
       1,
-      "Knowing why the meeting is happening helps you contribute relevant information and decisions."
+      "Knowing why the meeting is happening helps you contribute relevant information and decisions.",
+      "advanced"
     ],
     [
       "Decision making",
@@ -684,7 +740,8 @@
         "Avoid deciding forever"
       ],
       1,
-      "Comparing evidence and trade-offs makes the reasoning behind a decision easier to defend."
+      "Comparing evidence and trade-offs makes the reasoning behind a decision easier to defend.",
+      "advanced"
     ],
     [
       "Ethics",
@@ -696,7 +753,8 @@
         "Ignore all risk"
       ],
       1,
-      "Limiting distribution reduces further exposure. The owner can decide how to handle the incident."
+      "Limiting distribution reduces further exposure. The owner can decide how to handle the incident.",
+      "advanced"
     ],
     [
       "Learning",
@@ -708,7 +766,8 @@
         "Wait indefinitely"
       ],
       1,
-      "A concrete goal and small practice task help you check whether you can apply what you learned."
+      "A concrete goal and small practice task help you check whether you can apply what you learned.",
+      "advanced"
     ],
     [
       "Closing",
@@ -720,7 +779,8 @@
         "Criticise the process"
       ],
       1,
-      "A relevant closing question shows attention to the conversation and helps clarify next steps."
+      "A relevant closing question shows attention to the conversation and helps clarify next steps.",
+      "advanced"
     ]
   ]
 }
