@@ -42,10 +42,11 @@ def prepare_model_features(rows: pd.DataFrame) -> pd.DataFrame:
     return rows[CATEGORICAL_FEATURES + ENGINEERED_FEATURES]
 
 
-def build_placement_pipeline() -> Pipeline:
+def build_placement_pipeline(*, include_gender: bool = True) -> Pipeline:
+    categories = CATEGORICAL_FEATURES if include_gender else [column for column in CATEGORICAL_FEATURES if column != "Gender"]
     preprocess = ColumnTransformer(
         [
-            ("categorical", OneHotEncoder(handle_unknown="ignore", sparse_output=False), CATEGORICAL_FEATURES),
+            ("categorical", OneHotEncoder(handle_unknown="ignore", sparse_output=False), categories),
             ("numeric", "passthrough", ENGINEERED_FEATURES),
         ],
         verbose_feature_names_out=False,

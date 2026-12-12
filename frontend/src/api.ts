@@ -1,3 +1,4 @@
+import type { CalibrationReport } from './CalibrationPlot'
 const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8000/api')
 
 export class ApiError extends Error {
@@ -61,4 +62,12 @@ export interface Progress { assessment_scores: Record<AssessmentKind, number | n
 export interface SkillInsights { department: string; skills: { skill: string; coverage: number }[]; synthetic: boolean }
 export interface CompanyInsights { companies: { company: string; hires: number; average_package: number; highest_package: number }[]; synthetic: boolean }
 export interface SupportInsights { threshold: number; records: number; share: number; notice: string }
-export interface ModelMetrics { placement_model?: string; validation_roc_auc?: Record<string, number>; dataset_type: string; records: number; accuracy: number; balanced_accuracy: number; precision: number; recall: number; f1: number; roc_auc: number; confusion_matrix: number[][]; salary_mae_lpa: number; salary_r2: number }
+export interface ModelComparison {
+  roc_auc: number
+  calibration: CalibrationReport
+  false_positives: number
+  false_negatives: number
+  error_rate: number
+}
+
+export interface ModelMetrics { model_comparison?: Record<string, ModelComparison>; calibration?: CalibrationReport; placement_model?: string; validation_roc_auc?: Record<string, number>; dataset_type: string; records: number; accuracy: number; balanced_accuracy: number; precision: number; recall: number; f1: number; roc_auc: number; confusion_matrix: number[][]; salary_mae_lpa: number; salary_r2: number }

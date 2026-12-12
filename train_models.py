@@ -13,6 +13,7 @@ from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
+    brier_score_loss,
     confusion_matrix,
     f1_score,
     mean_absolute_error,
@@ -57,6 +58,45 @@ def load_labeled_data(path: Path) -> tuple[pd.DataFrame, pd.Series]:
     if missing_columns:
         raise ValueError(f"{path} is missing model columns: {sorted(missing_columns)}")
     return frame[MODEL_INPUT_COLUMNS], frame["Placement_Status"].map(TARGET_MAP).astype(int)
+
+
+def calibration_metrics(labels, probabilities, training_rate):
+    bins = []
+    for lower in range(10):
+        mask = (probabilities >= lower / 10) & (
+            (probabilities <= 1) if lower == 9 else (probabilities < (lower + 1) / 10)
+        )
+        if mask.any():
+            bins.append({
+                "lower": lower * 10,
+                "upper": (lower + 1) * 10,
+                "count": int(mask.sum()),
+                "predicted": float(probabilities[mask].mean() * 100),
+                "observed": float(labels[mask].mean() * 100),
+            })
+    return {
+        "brier": float(brier_score_loss(labels, probabilities)),
+        "baseline_brier": float(brier_score_loss(labels, [training_rate] * len(labels))),
+        "bins": bins,
+    }
+
+
+def compare_placement_models(train_x, train_y, test_x, test_y, xgboost_model):
+    logistic = build_placement_pipeline().set_params(
+        model=LogisticRegression(max_iter=3000, random_state=42)
+    ).fit(train_x, train_y)
+    comparison = {}
+    for name, model in (("XGBoost", xgboost_model), ("Logistic regression", logistic)):
+        probabilities = model.predict_proba(test_x)[:, 1]
+        tn, fp, fn, tp = confusion_matrix(test_y, probabilities >= 0.5, labels=[0, 1]).ravel()
+        comparison[name] = {
+            "roc_auc": float(roc_auc_score(test_y, probabilities)),
+            "calibration": calibration_metrics(test_y, probabilities, float(train_y.mean())),
+            "false_positives": int(fp),
+            "false_negatives": int(fn),
+            "error_rate": float((fp + fn) / (tn + fp + fn + tp)),
+        }
+    return comparison
 
 
 def make_salary_preprocessor() -> ColumnTransformer:
@@ -118,6 +158,8 @@ metrics = {
     "recall": float(recall_score(test_y, test_predictions, zero_division=0)),
     "f1": float(f1_score(test_y, test_predictions, zero_division=0)),
     "roc_auc": float(roc_auc_score(test_y, test_probabilities)),
+    "calibration": calibration_metrics(test_y, test_probabilities, float(train_y.mean())),
+    "model_comparison": compare_placement_models(train_x, train_y, test_x, test_y, placement_model),
     "confusion_matrix": confusion_matrix(test_y, test_predictions, labels=[0, 1]).tolist(),
     "validation_roc_auc": {
         "XGBoost (training holdout)": validation_roc_auc,
