@@ -76,6 +76,7 @@ class AssessmentAttempt(Base):
     kind: Mapped[str] = mapped_column(String(30), index=True)
     score: Mapped[int] = mapped_column(Integer)
     total: Mapped[int] = mapped_column(Integer)
+    difficulty: Mapped[str | None] = mapped_column(String(30))
     topic_scores: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
@@ -95,6 +96,9 @@ class PlanAction(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     text: Mapped[str] = mapped_column(String(300))
     completed: Mapped[bool] = mapped_column(Boolean, default=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    topic: Mapped[str | None] = mapped_column(String(120))
+    attempt_id: Mapped[int | None] = mapped_column(ForeignKey("assessment_attempts.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
@@ -133,6 +137,8 @@ class AssessmentSubmission(BaseModel):
 
 class PlanActionInput(BaseModel):
     text: str = Field(min_length=3, max_length=300)
+    attempt_id: int | None = None
+    topic: str | None = Field(default=None, max_length=120)
 
 
 class PlanActionUpdate(BaseModel):
@@ -383,7 +389,7 @@ def progress(user: UserDep, db: DbDep) -> dict[str, Any]:
     profile = db.get(StudentProfile, user.id)
     attempts = db.scalars(select(AssessmentAttempt).where(AssessmentAttempt.user_id == user.id).order_by(AssessmentAttempt.created_at.desc()).limit(10)).all()
     actions = db.scalars(select(PlanAction).where(PlanAction.user_id == user.id).order_by(PlanAction.created_at.desc())).all()
-    return {"assessment_scores": assessment_scores(db, user.id), "profile": profile.profile if profile else None, "attempts": [{"id": a.id, "kind": a.kind, "score": a.score, "total": a.total, "percent": round(a.score / a.total * 100, 1), "topic_scores": a.topic_scores, "created_at": a.created_at.isoformat()} for a in attempts], "actions": [{"id": a.id, "text": a.text, "completed": a.completed} for a in actions]}
+    return {"assessment_scores": assessment_scores(db, user.id), "profile": profile.profile if profile else None, "attempts": [{"id": a.id, "kind": a.kind, "score": a.score, "total": a.total, "percent": round(a.score / a.total * 100, 1), "topic_scores": a.topic_scores, "difficulty": a.difficulty, "created_at": a.created_at.isoformat()} for a in attempts], "actions": [serialize_action(a) for a in actions]}
 
 
 @app.put("/api/profile")
@@ -529,7 +535,10 @@ def submit_assessment(kind: str, payload: AssessmentSubmission, user: UserDep, d
             if receipt.result["kind"] != kind or [item["id"] for item in receipt.result["review"]] != question_ids or [item["selected"] for item in receipt.result["review"]] != payload.answers:
                 raise HTTPException(409, "This submission ID was already used for different answers.")
             return receipt.result
-    attempt = AssessmentAttempt(user_id=user.id, kind=kind, score=score, total=len(questions), topic_scores=topic_results)
+    offered, level = public_questions(kind, user, db)
+    difficulty = level if {item["id"] for item in offered} == set(question_ids) else "mixed"
+    attempt = AssessmentAttempt(user_id=user.id, kind=kind, score=score, total=len(questions), topic_scores=topic_results, difficulty=difficulty)
+    result["difficulty"] = difficulty
     db.add(attempt)
     db.flush()
     result["id"] = attempt.id
@@ -539,13 +548,27 @@ def submit_assessment(kind: str, payload: AssessmentSubmission, user: UserDep, d
     return result
 
 
+def serialize_action(action: PlanAction) -> dict[str, Any]:
+    return {
+        "id": action.id, "text": action.text, "completed": action.completed,
+        "attempt_id": action.attempt_id, "topic": action.topic,
+        "completed_at": action.completed_at.isoformat() if action.completed_at else None,
+    }
+
+
 @app.post("/api/plan/actions", status_code=201)
 def add_action(payload: PlanActionInput, user: UserDep, db: DbDep) -> dict[str, Any]:
-    action = PlanAction(user_id=user.id, text=payload.text.strip())
+    if payload.attempt_id is not None or payload.topic is not None:
+        attempt = db.get(AssessmentAttempt, payload.attempt_id) if payload.attempt_id else None
+        if not attempt or attempt.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Assessment attempt not found.")
+        if payload.topic not in attempt.topic_scores:
+            raise HTTPException(status_code=422, detail="Choose a topic from this assessment.")
+    action = PlanAction(user_id=user.id, text=payload.text.strip(), attempt_id=payload.attempt_id, topic=payload.topic)
     db.add(action)
     db.commit()
     db.refresh(action)
-    return {"id": action.id, "text": action.text, "completed": action.completed}
+    return serialize_action(action)
 
 
 @app.patch("/api/plan/actions/{action_id}")
@@ -553,9 +576,11 @@ def update_action(action_id: int, payload: PlanActionUpdate, user: UserDep, db: 
     action = db.get(PlanAction, action_id)
     if not action or action.user_id != user.id:
         raise HTTPException(status_code=404, detail="Action not found.")
+    if action.completed != payload.completed:
+        action.completed_at = datetime.now(timezone.utc) if payload.completed else None
     action.completed = payload.completed
     db.commit()
-    return {"id": action.id, "text": action.text, "completed": action.completed}
+    return serialize_action(action)
 
 
 @app.get("/api/insights/skills")

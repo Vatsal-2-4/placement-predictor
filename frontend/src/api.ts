@@ -42,7 +42,7 @@ export const api = {
   companies: () => request<CompanyInsights>('/insights/companies'),
   support: (threshold: number) => request<SupportInsights>(`/insights/support?threshold=${threshold}`),
   metrics: () => request<ModelMetrics>('/model-metrics'),
-  addAction: (token: string, text: string) => request<PlanAction>('/plan/actions', token, { method: 'POST', body: JSON.stringify({ text }) }),
+  addAction: (token: string, text: string, source?: { attempt_id: number; topic: string }) => request<PlanAction>('/plan/actions', token, { method: 'POST', body: JSON.stringify({ text, ...source }) }),
   updateAction: (token: string, id: number, completed: boolean) => request<PlanAction>(`/plan/actions/${id}`, token, { method: 'PATCH', body: JSON.stringify({ completed }) }),
 }
 
@@ -56,8 +56,8 @@ export type AssessmentKind = 'technical' | 'communication'
 export type AssessmentLevel = 'foundation' | 'developing' | 'advanced'
 export interface Question { id: number; topic: string; question: string; options: string[]; difficulty: AssessmentLevel }
 export interface AssessmentResult { id: number; kind: AssessmentKind; score: number; total: number; percent: number; topic_scores: Record<string, { score: number; total: number }>; review: { id: number; topic: string; question: string; selected: number; correct: number; is_correct: boolean; explanation?: string }[] }
-export interface Attempt { id: number; kind: AssessmentKind; score: number; total: number; percent: number; topic_scores: Record<string, { score: number; total: number }>; created_at: string }
-export interface PlanAction { id: number; text: string; completed: boolean }
+export interface Attempt { difficulty?: string | null; id: number; kind: AssessmentKind; score: number; total: number; percent: number; topic_scores: Record<string, { score: number; total: number }>; created_at: string }
+export interface PlanAction { topic?: string | null; attempt_id?: number | null; completed_at?: string | null; id: number; text: string; completed: boolean }
 export interface Progress { assessment_scores: Record<AssessmentKind, number | null>; profile: Profile | null; attempts: Attempt[]; actions: PlanAction[] }
 export interface SkillInsights { department: string; skills: { skill: string; coverage: number }[]; synthetic: boolean }
 export interface CompanyInsights { companies: { company: string; hires: number; average_package: number; highest_package: number }[]; synthetic: boolean }

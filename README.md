@@ -150,6 +150,14 @@ Placify_AI_Final/
 
 ## Verify a deployed student journey
 
+Run the unit checks from the repository root with the backend Python dependencies installed. The frontend tests use Node 24.
+
+```powershell
+python -m unittest discover -s tests -v
+npm --prefix frontend test
+npm --prefix frontend run build
+```
+
 Use two disposable, confirmed Supabase accounts. Set `PLACIFY_API_URL` to the Render API URL ending in `/api`, plus `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, then run `python verify_student_journey.py`. The script prompts for credentials, creates a sample attempt and plan action, and checks scoring, repeat submission, fresh sign-in persistence, and isolation between accounts.
 
 For a disposable local PostgreSQL database, set `PLACIFY_API_URL=http://127.0.0.1:8000/api` and `PLACIFY_VERIFY_LOCAL_DEMO=1`. With the local demo login enabled, the script creates two temporary test accounts and also checks prediction and SHAP output.

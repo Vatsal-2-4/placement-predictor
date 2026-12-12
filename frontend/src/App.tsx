@@ -1,9 +1,12 @@
 import { supabase } from './supabase'
+import TopicPractice from './TopicPractice'
+import { topicPracticeItems } from './topicPracticeItems'
+import ProgressTimeline from './ProgressTimeline'
 import LandingPage from './LandingPage'
 import SplitText from './components/SplitText'
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Activity, ArrowRight, BarChart3, BookOpenCheck, BriefcaseBusiness, Check, CheckCircle2, ChevronLeft, ChevronRight, CircleHelp, ClipboardCheck, FileChartColumn, Home, LogOut, Menu, Plus, ShieldCheck, Target, UserRound, X } from 'lucide-react'
-import { api, ApiError, type AssessmentKind, type AssessmentResult, type Attempt, type CompanyInsights, type ModelMetrics, type PlanAction, type Prediction, type Profile, type Question, type SupportInsights, type User } from './api'
+import { api, ApiError, type AssessmentKind, type AssessmentResult, type CompanyInsights, type ModelMetrics, type PlanAction, type Prediction, type Profile, type Question, type SupportInsights, type User } from './api'
 
 const CalibrationPlot = lazy(() => import('./CalibrationPlot'))
 const WorkbookChart = lazy(() => import('./WorkbookChart'))
@@ -220,7 +223,10 @@ function PlanPage({ token }: { token: string }) {
   const [busy, setBusy] = useState(false)
   async function add(e: FormEvent) { e.preventDefault(); if (!text.trim()) return; setBusy(true); setError(''); try { await api.addAction(token, text.trim()); setText(''); progress.setData(await api.progress(token)) } catch (e) { setError(message(e)) } finally { setBusy(false) } }
   async function toggle(action: PlanAction) { try { await api.updateAction(token, action.id, !action.completed); progress.setData(await api.progress(token)) } catch (e) { setError(message(e)) } }
-  return <><PageTitle eyebrow="MY PREPARATION" title="My preparation plan" description="Choose small actions you can complete and return to."/><div className="plan-layout"><section className="panel plan-main"><div className="panel-heading"><div><h3>Your next actions</h3><p>Progress is saved to your account.</p></div><Target size={19} className="subtle-icon"/></div>{progress.error ? <ErrorState text={progress.error}/> : progress.loading ? <p className="muted">Loading your plan…</p> : progress.data?.actions.length ? <div className="action-list">{progress.data.actions.map(action => <label className={`plan-action ${action.completed ? 'completed' : ''}`} key={action.id}><input type="checkbox" checked={action.completed} onChange={() => toggle(action)}/><span>{action.text}</span>{action.completed && <CheckCircle2 size={17}/>}</label>)}</div> : <div className="empty-state"><div className="empty-icon"><Target/></div><strong>Your plan starts with one action</strong><p>Add a specific practice goal or save a suggestion from your estimate.</p></div>}<form className="add-action-form" onSubmit={add}><input value={text} onChange={e => setText(e.target.value)} placeholder="Add an action you want to work on" maxLength={300}/><button className="button primary" disabled={busy || !text.trim()}><Plus size={17}/> Add action</button></form>{error && <p className="form-error">{error}</p>}</section><section className="panel history-panel"><div className="panel-heading"><div><h3>Recent practice</h3><p>Your latest assessment attempts</p></div><Activity size={18} className="subtle-icon"/></div>{progress.data?.attempts.length ? progress.data.attempts.map((a: Attempt) => <div className="history-row" key={a.id}><div className="history-icon"><ClipboardCheck size={16}/></div><div><b>{a.kind === 'technical' ? 'Technical assessment' : 'Communication assessment'}</b><small>{new Date(a.created_at).toLocaleDateString()}</small></div><strong>{a.percent}%</strong></div>) : <div className="empty-inline">No assessment results yet. Your completed practice will show here.</div>}</section></div></>
+  return <><PageTitle eyebrow="MY PREPARATION" title="My preparation plan" description="Choose small actions you can complete and return to."/><div className="plan-layout"><section className="panel plan-main"><div className="panel-heading"><div><h3>Your next actions</h3><p>Progress is saved to your account.</p></div><Target size={19} className="subtle-icon"/></div>{progress.error ? <ErrorState text={progress.error}/> : progress.loading ? <p className="muted">Loading your plan…</p> : progress.data?.actions.length ? <div className="action-list">{progress.data.actions.map(action => <label className={`plan-action ${action.completed ? 'completed' : ''}`} key={action.id}><input type="checkbox" checked={action.completed} onChange={() => toggle(action)}/><span>{action.text}</span>{action.completed && <CheckCircle2 size={17}/>}</label>)}</div> : <div className="empty-state"><div className="empty-icon"><Target/></div><strong>Your plan starts with one action</strong><p>Add a specific practice goal or save a suggestion from your estimate.</p></div>}<form className="add-action-form" onSubmit={add}><input value={text} onChange={e => setText(e.target.value)} placeholder="Add an action you want to work on" maxLength={300}/><button className="button primary" disabled={busy || !text.trim()}><Plus size={17}/> Add action</button></form>{error && <p className="form-error">{error}</p>}</section><section className="panel history-panel" aria-busy={progress.loading}>
+      {progress.loading ? <p role="status">Loading your timeline...</p> :
+        progress.data && <ProgressTimeline attempts={progress.data.attempts} actions={progress.data.actions} />}
+    </section></div></>
 }
 
 function PredictorPage({ token, openAssessments }: { token: string; openAssessments: () => void }) {
@@ -268,6 +274,8 @@ function AssessmentsPage({ token, userId, initialKind, openPlan, openPredictor }
   const [submissionError, setSubmissionError] = useState<{ detail: string; draftSaved: boolean } | null>(null)
   const [loading, setLoading] = useState(false)
   const draftKey = assessmentDraftKey(userId, kind)
+  const [practiceTopic, setPracticeTopic] = useState('')
+  const practiceTrigger = useRef<HTMLButtonElement | null>(null)
   const [saved, setSaved] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   useEffect(() => {
@@ -286,6 +294,7 @@ function AssessmentsPage({ token, userId, initialKind, openPlan, openPredictor }
   }, [token, kind, refresh])
   useEffect(() => {
     setResult(null)
+    setPracticeTopic('')
     setSaved([])
     setSubmissionError(null)
     setError('')
@@ -323,6 +332,7 @@ function AssessmentsPage({ token, userId, initialKind, openPlan, openPredictor }
       localStorage.setItem(draftKey, JSON.stringify({ answers, submissionId: key }))
       draftSaved = true
       const scored = await api.submitAssessment(token, kind, questions.map(q => q.id), values, key)
+      setPracticeTopic('')
       setResult(scored)
       try {
         localStorage.removeItem(draftKey)
@@ -339,12 +349,12 @@ function AssessmentsPage({ token, userId, initialKind, openPlan, openPredictor }
     }
   }
 
-  async function savePractice(task: string) {
-    if (saving || saved.includes(task)) return
+  async function savePractice(task: string, topic: string) {
+    if (!result || saving || saved.includes(task)) return
     setSaving(true)
     setError('')
     try {
-      await api.addAction(token, task)
+      await api.addAction(token, task, { attempt_id: result.id, topic })
       setSaved(previous => [...previous, task])
     } catch (e) {
       setError(message(e))
@@ -363,6 +373,7 @@ function AssessmentsPage({ token, userId, initialKind, openPlan, openPredictor }
       score,
       example: result?.review.find(item => item.topic === topic && !item.is_correct),
     }))
+  const practiceItems = result && practiceTopic ? topicPracticeItems(result.review, questions, practiceTopic) : []
   const recoveryNotice = submissionError && (
     <section className="panel mb-4">
       <div role="alert">
@@ -378,6 +389,12 @@ function AssessmentsPage({ token, userId, initialKind, openPlan, openPredictor }
   const answered = questions.filter(q => answers[q.id] !== undefined).length
   const scoreColor = result && result.percent >= 80 ? 'good' : result && result.percent >= 60 ? 'mid' : 'needs'
   return <><PageTitle eyebrow="PRACTICE & REVIEW" title="Assessments" description="Practice topics and workplace scenarios. Your results are saved to your account."/><div className="assessment-tabs"><button className={kind === 'technical' ? 'selected' : ''} disabled={busy || saving} onClick={() => setKind('technical')}><ClipboardCheck size={17}/> Technical skills <span>15 questions</span></button><button className={kind === 'communication' ? 'selected' : ''} disabled={busy || saving} onClick={() => setKind('communication')}><UserRound size={17}/> Communication <span>15 questions</span></button></div>{error && <div className="error-box inline-error" role="alert">{error}</div>}{recoveryNotice}{loading ? <div className="panel loading-panel">Loading assessment…</div> : result ? <div className="result-layout"><section className="panel result-summary"><div className={`score-circle ${scoreColor}`}><strong>{result.percent}<small>%</small></strong></div><div className="eyebrow">PRACTICE COMPLETE</div><h2>{result.score} of {result.total} correct</h2><p>Your result has been saved. Review each answer and use the topic breakdown to choose what to practise.</p><div className="topic-results">{rankedTopics.map(([topic, score]) => <div className="topic-result" key={topic}><span>{topic}</span><strong>{score.score}/{score.total}</strong></div>)}</div><button className="button primary" onClick={() => { localStorage.removeItem(draftKey); setResult(null); setAnswers({}); setCurrent(0); setRefresh(value => value + 1) }}>Try again <ArrowRight size={16}/></button></section><section className="panel review-panel"><div className="panel-heading"><div><h3>Answer review</h3><p>Correct answers are shown for practice.</p></div><CheckCircle2 size={18} className="subtle-icon"/></div>{practice.length > 0 && <section className="mb-4 border-y border-stone-200 py-4">
+    {practiceTopic && practiceItems.length > 0 && <TopicPractice
+      key={practiceTopic}
+      topic={practiceTopic}
+      items={practiceItems}
+      onClose={() => { setPracticeTopic(''); practiceTrigger.current?.focus() }}
+    />}
     <h4>Topics to practise first</h4>
     <p className="muted small-copy">These topics had the lowest share of correct answers in this attempt.</p>
     <ul className="grid list-none gap-3 p-0">
@@ -394,7 +411,14 @@ function AssessmentsPage({ token, userId, initialKind, openPlan, openPredictor }
             <span className="muted text-xs">{score.score} of {score.total} correct</span>
           </div>
           <p className="m-0 text-sm">{task}</p>
-          <button className="button quiet justify-self-start" disabled={saving || isSaved} onClick={() => savePractice(task)}>{isSaved ? 'Saved to plan' : 'Add to my plan'}</button>
+          <div className="flex flex-wrap gap-2">
+            {example && questions.some(question => question.id === example.id) &&
+              <button type="button" className="button primary" aria-label={`Practise this topic: ${topic}`} onClick={event => {
+                practiceTrigger.current = event.currentTarget
+                setPracticeTopic(topic)
+              }}>Practise this topic</button>}
+          <button className="button quiet justify-self-start" disabled={saving || isSaved} onClick={() => savePractice(task, topic)}>{isSaved ? 'Saved to plan' : 'Add to my plan'}</button>
+          </div>
         </li>
       })}
     </ul>
@@ -403,7 +427,7 @@ function AssessmentsPage({ token, userId, initialKind, openPlan, openPredictor }
   </section>}
   {practice.length === 0 && <p className="muted small-copy">You answered every topic correctly in this attempt.</p>}
   <button className="button quiet mb-4" onClick={openPredictor}>Open placement estimate <ArrowRight size={16}/></button>
-  <div className="review-list">{result.review.map(item => <div className={`review-item ${item.is_correct ? 'correct' : 'incorrect'}`} key={item.id}><div className="review-status">{item.is_correct ? <Check size={15}/> : <X size={15}/>}</div><div><span className="topic-label">{item.topic}</span><p>{item.question}</p><small>{item.is_correct ? 'Correct' : `Your answer: ${questions.find(q => q.id === item.id)?.options[item.selected]}`} · Answer: {questions.find(q => q.id === item.id)?.options[item.correct]}</small>{item.explanation && <p className="mt-2 text-sm text-stone-600">{item.explanation}</p>}</div></div>)}</div></section></div> : question ? <div className="assessment-layout"><div className="panel question-panel"><div className="question-top"><div><span className="eyebrow">{kind === 'technical' ? 'TECHNICAL SKILLS' : 'WORKPLACE SCENARIOS'}</span><h2>{kind === 'technical' ? 'Technical assessment' : 'Communication assessment'}</h2></div><span className="question-count">{current + 1} <span>of</span> {questions.length}</span></div><div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600"><span>Level adapts to your latest result</span><span className="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold capitalize text-emerald-800">{level}</span></div><div className="progress-track"><span style={{ width: `${answered / questions.length * 100}%` }}/></div><div className="question-topic">{question.topic}</div><h3 className="question-text">{question.question}</h3><fieldset className="answer-options"><legend>Choose one answer</legend>{question.options.map((option, i) => <label className={`answer-option ${answers[question.id] === i ? 'chosen' : ''}`} key={option}><input type="radio" name={`q-${question.id}`} checked={answers[question.id] === i} onChange={() => choose(question.id, i)}/><span className="option-letter">{String.fromCharCode(65 + i)}</span><span>{option}</span>{answers[question.id] === i && <Check size={17}/>}</label>)}</fieldset><div className="question-controls"><button className="button quiet" onClick={() => setCurrent(c => Math.max(0, c - 1))} disabled={current === 0}><ChevronLeft size={17}/> Previous</button>{current < questions.length - 1 ? <button className="button primary" onClick={() => setCurrent(c => c + 1)}>Next question <ChevronRight size={17}/></button> : <button className="button primary" onClick={submit} disabled={busy}>{busy ? 'Saving result…' : 'Submit assessment'} <ArrowRight size={16}/></button>}</div></div><aside className="panel question-aside"><div className="panel-heading"><div><h3>Your progress</h3><p>Draft answers stay in this browser.</p></div><Activity size={18} className="subtle-icon"/></div><div className="progress-big"><strong>{answered}</strong><span>of {questions.length} answered</span></div><div className="question-grid">{questions.map((q, i) => <button className={`${answers[q.id] !== undefined ? 'answered' : ''} ${i === current ? 'current' : ''}`} key={q.id} onClick={() => setCurrent(i)} aria-label={`Go to question ${i + 1}`} title={`Question ${i + 1}: ${q.difficulty}`}>{i + 1}</button>)}</div><div className="question-legend"><span><i className="legend-current"/> Current</span><span><i className="legend-answered"/> Answered</span></div></aside></div> : <div className="panel loading-panel">No questions available.</div>}</>
+  <div className="review-list" hidden={Boolean(practiceTopic)}>{result.review.map(item => <div className={`review-item ${item.is_correct ? 'correct' : 'incorrect'}`} key={item.id}><div className="review-status">{item.is_correct ? <Check size={15}/> : <X size={15}/>}</div><div><span className="topic-label">{item.topic}</span><p>{item.question}</p><small>{item.is_correct ? 'Correct' : `Your answer: ${questions.find(q => q.id === item.id)?.options[item.selected]}`} · Answer: {questions.find(q => q.id === item.id)?.options[item.correct]}</small>{item.explanation && <p className="mt-2 text-sm text-stone-600">{item.explanation}</p>}</div></div>)}</div></section></div> : question ? <div className="assessment-layout"><div className="panel question-panel"><div className="question-top"><div><span className="eyebrow">{kind === 'technical' ? 'TECHNICAL SKILLS' : 'WORKPLACE SCENARIOS'}</span><h2>{kind === 'technical' ? 'Technical assessment' : 'Communication assessment'}</h2></div><span className="question-count">{current + 1} <span>of</span> {questions.length}</span></div><div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600"><span>Level adapts to your latest result</span><span className="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold capitalize text-emerald-800">{level}</span></div><div className="progress-track"><span style={{ width: `${answered / questions.length * 100}%` }}/></div><div className="question-topic">{question.topic}</div><h3 className="question-text">{question.question}</h3><fieldset className="answer-options"><legend>Choose one answer</legend>{question.options.map((option, i) => <label className={`answer-option ${answers[question.id] === i ? 'chosen' : ''}`} key={option}><input type="radio" name={`q-${question.id}`} checked={answers[question.id] === i} onChange={() => choose(question.id, i)}/><span className="option-letter">{String.fromCharCode(65 + i)}</span><span>{option}</span>{answers[question.id] === i && <Check size={17}/>}</label>)}</fieldset><div className="question-controls"><button className="button quiet" onClick={() => setCurrent(c => Math.max(0, c - 1))} disabled={current === 0}><ChevronLeft size={17}/> Previous</button>{current < questions.length - 1 ? <button className="button primary" onClick={() => setCurrent(c => c + 1)}>Next question <ChevronRight size={17}/></button> : <button className="button primary" onClick={submit} disabled={busy}>{busy ? 'Saving result…' : 'Submit assessment'} <ArrowRight size={16}/></button>}</div></div><aside className="panel question-aside"><div className="panel-heading"><div><h3>Your progress</h3><p>Draft answers stay in this browser.</p></div><Activity size={18} className="subtle-icon"/></div><div className="progress-big"><strong>{answered}</strong><span>of {questions.length} answered</span></div><div className="question-grid">{questions.map((q, i) => <button className={`${answers[q.id] !== undefined ? 'answered' : ''} ${i === current ? 'current' : ''}`} key={q.id} onClick={() => setCurrent(i)} aria-label={`Go to question ${i + 1}`} title={`Question ${i + 1}: ${q.difficulty}`}>{i + 1}</button>)}</div><div className="question-legend"><span><i className="legend-current"/> Current</span><span><i className="legend-answered"/> Answered</span></div></aside></div> : <div className="panel loading-panel">No questions available.</div>}</>
 }
 
 function SkillsPage() {
