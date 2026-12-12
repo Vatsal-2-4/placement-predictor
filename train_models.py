@@ -13,7 +13,6 @@ from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
-    brier_score_loss,
     confusion_matrix,
     f1_score,
     mean_absolute_error,
@@ -27,6 +26,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from backend.app.modeling import MODEL_INPUT_COLUMNS, build_placement_pipeline
+from backend.app.evaluation import calibration_metrics
 
 ROOT = Path(__file__).resolve().parent
 PLACEMENT_DATA = ROOT / "data" / "student_placement"
@@ -58,27 +58,6 @@ def load_labeled_data(path: Path) -> tuple[pd.DataFrame, pd.Series]:
     if missing_columns:
         raise ValueError(f"{path} is missing model columns: {sorted(missing_columns)}")
     return frame[MODEL_INPUT_COLUMNS], frame["Placement_Status"].map(TARGET_MAP).astype(int)
-
-
-def calibration_metrics(labels, probabilities, training_rate):
-    bins = []
-    for lower in range(10):
-        mask = (probabilities >= lower / 10) & (
-            (probabilities <= 1) if lower == 9 else (probabilities < (lower + 1) / 10)
-        )
-        if mask.any():
-            bins.append({
-                "lower": lower * 10,
-                "upper": (lower + 1) * 10,
-                "count": int(mask.sum()),
-                "predicted": float(probabilities[mask].mean() * 100),
-                "observed": float(labels[mask].mean() * 100),
-            })
-    return {
-        "brier": float(brier_score_loss(labels, probabilities)),
-        "baseline_brier": float(brier_score_loss(labels, [training_rate] * len(labels))),
-        "bins": bins,
-    }
 
 
 def compare_placement_models(train_x, train_y, test_x, test_y, xgboost_model):

@@ -4,6 +4,24 @@ The placement classifier is evaluated on the supplied `test.csv`. That file shar
 
 To validate on a later batch, collect authorized placement outcomes with a graduation year or cohort ID. Train and tune on earlier cohorts, then evaluate once on a later cohort held out from preprocessing, feature selection, and tuning. Check that student IDs do not overlap across splits. Report the cohort sizes, placement rates, and metrics for the later cohort separately from the supplied split.
 
+## Run a later-batch evaluation
+
+Use an authorized cohort whose quiz and profile values were recorded before placement outcomes were known. Keep one row per student and use student IDs from the same identifier system as the original files if available. An ID check cannot identify the same student under a different ID, or prove that a cohort is newer when the original files have no year column. Confirm the cohort source and dates with the data owner. Use a consistent profile collection process and keep the raw file outside the repository.
+
+Required CSV header:
+
+```csv
+Student_ID,Cohort,Gender,Degree,Branch,CGPA,Internships,Projects,Aptitude_Test_Score,Soft_Skills_Rating,Backlogs,Technical_Quiz_Percent,Communication_Quiz_Percent,Placement_Status
+```
+
+Use one cohort identifier for the whole file, quiz scores from 0 to 100, and placement outcomes of `Placed` or `Not Placed`. Record the quiz version and collection dates separately for interpretation.
+
+```powershell
+.venv\Scripts\python.exe validate_later_batch.py C:\path\to\later-cohort.csv --output later-batch-report.json
+```
+
+The evaluator compares the saved classifier with an XGBoost variant trained from the original training file without gender. It applies the same quiz-to-input conversion used by the API and reports ROC–AUC, Brier score, calibration ranges, and errors at the 50% cutoff. It reports group error rates only when the relevant outcome denominator reaches 30. The report contains aggregate results, and running the evaluator leaves the served model in place.
+
 ## Gender input audit
 
 The current XGBoost artifact and a comparison pipeline built with `include_gender=False` use the same 45,000 training rows, 5,000 test rows, hyperparameters, and 50% classification cutoff. Gender remains available for grouping test outcomes and is excluded from the comparison model's estimator inputs.
