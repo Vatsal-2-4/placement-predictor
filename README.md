@@ -101,6 +101,18 @@ python -m alembic -c backend/alembic.ini upgrade head
 
 For Supabase, run migrations with an owner connection via `MIGRATION_DATABASE_URL`. The baseline keeps existing rows and enables row-level security. Run `backend/migrations/runtime_role.sql` as the owner, create a dedicated non-owner login, and grant it `placify_api`. Use that login in the runtime `DATABASE_URL`. The API enforces per-student access. Run migrations separately before deploying to Render so the running API does not need owner credentials.
 
+## Review the quiz bank with Qwen
+
+With [Ollama](https://ollama.com/) running locally and the backend Python dependencies installed, run these commands from the repository root. Use a small sample first to check the quality of the suggestions.
+
+```powershell
+ollama pull qwen3:4b
+python review_quiz_with_qwen.py --limit 8 --output quiz-review-sample.json
+python review_quiz_with_qwen.py --output quiz-review.json
+```
+
+The report lists suggested edits by section and question position. Its source hash identifies the version of the bank reviewed. Duplicate checks are limited to each batch. Review each suggestion before editing `backend/quiz_data.json`. The script sends only the question bank to the local Ollama endpoint.
+
 ## Model files
 
 The API loads trained artifacts from `models/`. `train_models.py` trains the XGBoost placement classifier from `data/student_placement/train.csv`, evaluates it against the separate `test.csv`, and refreshes the Ridge salary estimator from the project’s synthetic `data/placement_data.csv`. To regenerate the artifacts, install the Python requirements and run:
